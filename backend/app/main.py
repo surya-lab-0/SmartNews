@@ -1,7 +1,12 @@
 from contextlib import asynccontextmanager
 import logging
 from pathlib import Path
+import sys
 import threading
+
+_BACKEND_ROOT = str(Path(__file__).resolve().parents[1])
+if _BACKEND_ROOT not in sys.path:
+    sys.path.insert(0, _BACKEND_ROOT)
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -29,11 +34,18 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     settings = get_settings()
-    db = SessionLocal()
     try:
-        ensure_default_categories(db)
-    finally:
-        db.close()
+        db = SessionLocal()
+        try:
+            ensure_default_categories(db)
+        finally:
+            db.close()
+    except Exception as exc:
+        logger.warning(
+            "Startup category seed skipped (%s): %s",
+            type(exc).__name__,
+            exc,
+        )
 
     embedded_scheduler = None
     if settings.enable_embedded_scheduler:

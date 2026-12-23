@@ -241,7 +241,11 @@ def test_neon_url_normalization_and_idempotent_data_migration(tmp_path):
         == "postgresql+psycopg://u:p%231@ep.neon.tech:5432/neondb?sslmode=require"
     )
     assert (
-        normalize_database_url("postgresql://u:p@ep.neon.tech/neondb?sslmode=require")
+        normalize_database_url("psql 'postgresql://u:p@ep.neon.tech/neondb?sslmode=require'")
+        == "postgresql+psycopg://u:p@ep.neon.tech:5432/neondb?sslmode=require"
+    )
+    assert (
+        normalize_database_url('"postgresql://u:p@ep.neon.tech/neondb?sslmode=require"')
         == "postgresql+psycopg://u:p@ep.neon.tech:5432/neondb?sslmode=require"
     )
     assert normalize_database_url("sqlite:///./smartnews.db") == "sqlite:///./smartnews.db"
