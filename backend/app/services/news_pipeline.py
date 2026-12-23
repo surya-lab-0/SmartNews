@@ -3,8 +3,9 @@ from datetime import datetime, timedelta, timezone
 import logging
 import threading
 
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.collectors.rss_collector import RSSCollector, RawRSSArticle
 from app.collectors.web_scraper import WebScraper
@@ -110,12 +111,18 @@ class NewsCollectionPipeline:
         article: Article,
         predictions: list[CategoryPrediction],
         category_map: dict,
+        *,
+        flush_changes: bool = True,
     ) -> None:
-        db_links = (
-            db.query(ArticleCategory)
-            .filter(ArticleCategory.article_id == article.id)
-            .all()
-        )
+        state = sa_inspect(article)
+        if "categories" not in state.unloaded:
+            db_links = list(article.categories)
+        else:
+            db_links = (
+                db.query(ArticleCategory)
+                .filter(ArticleCategory.article_id == article.id)
+                .all()
+            )
         existing_links: dict[int, ArticleCategory] = {
             link.category_id: link for link in db_links
         }
@@ -143,7 +150,8 @@ class NewsCollectionPipeline:
                 )
                 db.add(new_link)
                 existing_links[cat.id] = new_link
-        db.flush()
+        if flush_changes:
+            db.flush()
 
     def _score_and_qualify_article(
         self,
@@ -292,6 +300,36 @@ class NewsCollectionPipeline:
                     )
                 )
 
+            # Bulk preload existing URLs and recent candidates (2 queries total vs ~1,500 per-article WAN round-trips)
+            batch_canonicals = list(
+                dict.fromkeys(
+                    normalize_url(raw.url)[:2048]
+                    for raw in rss_report.articles
+                    if getattr(raw, "url", None)
+                )
+            )
+            preloaded_by_url: dict[str, Article] = {}
+            for chunk_start in range(0, len(batch_canonicals), 250):
+                chunk = batch_canonicals[chunk_start : chunk_start + 250]
+                matched = (
+                    db.query(Article)
+                    .options(joinedload(Article.categories).joinedload(ArticleCategory.category))
+                    .filter(Article.canonical_url.in_(chunk))
+                    .all()
+                )
+                for art in matched:
+                    preloaded_by_url[art.canonical_url] = art
+
+            preloaded_candidates = (
+                db.query(Article)
+                .options(joinedload(Article.categories).joinedload(ArticleCategory.category))
+                .order_by(Article.fetched_at.desc())
+                .limit(250)
+                .all()
+            )
+            for art in preloaded_candidates:
+                preloaded_by_url.setdefault(art.canonical_url, art)
+
             for raw_item in rss_report.articles:
                 canonical = normalize_url(raw_item.url)
                 if canonical in seen_batch_urls:
@@ -304,13 +342,15 @@ class NewsCollectionPipeline:
                 updated_source_utc = _ensure_utc(getattr(raw_item, "updated_at_source", None))
                 dup_match = find_duplicate_match(
                     db,
-                    canonical_url=canonical,
+                    canonical_url=canonical[:2048],
                     title=raw_item.title,
                     publisher=raw_item.source,
                     summary=raw_item.summary,
                     published_at=published_utc,
                     title_threshold=settings.dedup_title_similarity_threshold,
                     content_threshold=settings.dedup_content_similarity_threshold,
+                    preloaded_by_url=preloaded_by_url,
+                    preloaded_candidates=preloaded_candidates,
                 )
 
                 # Same URL or same-publisher duplicate -> merge missing metadata without duplicating or unnecessary re-scrape
@@ -391,7 +431,9 @@ class NewsCollectionPipeline:
                         seed_category=raw_item.seed_category,
                         region=raw_item.region,
                     )
-                    self._attach_categories(db, existing, predictions, category_map)
+                    self._attach_categories(
+                        db, existing, predictions, category_map, flush_changes=False
+                    )
                     cat_names = [p.category for p in predictions]
                     top_conf = predictions[0].confidence if predictions else 0.5
                     self._score_and_qualify_article(existing, cat_names, top_conf)
@@ -465,8 +507,8 @@ class NewsCollectionPipeline:
                             published_at = _ensure_utc(pending_scraped.published_at)
                         sc_canonical = getattr(pending_scraped, "canonical_url", None)
                         if sc_canonical:
-                            normalized_scraped = normalize_url(sc_canonical)
-                            dupe_by_canonical = (
+                            normalized_scraped = normalize_url(sc_canonical)[:2048]
+                            dupe_by_canonical = preloaded_by_url.get(normalized_scraped) or (
                                 db.query(Article)
                                 .filter(Article.canonical_url == normalized_scraped)
                                 .first()
@@ -487,7 +529,7 @@ class NewsCollectionPipeline:
                 if dup_match is None and content:
                     dup_match = find_duplicate_match(
                         db,
-                        canonical_url=canonical,
+                        canonical_url=canonical[:2048],
                         title=title,
                         publisher=source,
                         content=content,
@@ -495,6 +537,8 @@ class NewsCollectionPipeline:
                         published_at=published_at,
                         title_threshold=settings.dedup_title_similarity_threshold,
                         content_threshold=settings.dedup_content_similarity_threshold,
+                        preloaded_by_url=preloaded_by_url,
+                        preloaded_candidates=preloaded_candidates,
                     )
 
                 is_duplicate = False
@@ -588,7 +632,11 @@ class NewsCollectionPipeline:
                     duplicates_detected += 1
                     continue
 
-                self._attach_categories(db, article, predictions, category_map)
+                self._attach_categories(
+                    db, article, predictions, category_map, flush_changes=False
+                )
+                preloaded_by_url[article.canonical_url] = article
+                preloaded_candidates.insert(0, article)
                 self._score_and_qualify_article(article, cat_names, top_conf)
                 if article.is_qualified:
                     qualified_articles += 1

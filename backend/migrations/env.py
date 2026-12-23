@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from app.config import get_settings
 from app.database.base import Base
+from app.database.session import normalize_database_url
 import app.models  # noqa: F401 - register all ORM models with Base.metadata
 
 config = context.config
@@ -17,8 +18,9 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 settings = get_settings()
-db_url = os.environ.get("DATABASE_URL") or settings.database_url
-config.set_main_option("sqlalchemy.url", db_url)
+db_url = normalize_database_url(os.environ.get("DATABASE_URL") or settings.database_url)
+# Escape '%' so URL-encoded DB password characters do not break ConfigParser interpolation.
+config.set_main_option("sqlalchemy.url", db_url.replace("%", "%%"))
 
 target_metadata = Base.metadata
 

@@ -1,0 +1,10 @@
+node_modules/
+backend/.venv/
+backend/.env
+backend/smartnews.db*
+backend/tests/
+backend/.pytest_cache/
+.pytest_cache/
+src/test/
+*.log
+.DS_Store

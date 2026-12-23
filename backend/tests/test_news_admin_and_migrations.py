@@ -227,3 +227,79 @@ def test_news_endpoints_and_admin_access_control(client, db_session):
     assert db_session.query(Article).count() == 0
     # Signed-in admin must be preserved
     assert db_session.query(Subscriber).filter(Subscriber.email == "admin@example.com").count() == 1
+
+
+def test_neon_url_normalization_and_idempotent_data_migration(tmp_path):
+    from sqlalchemy import create_engine, text
+    from app.database.base import Base
+    from app.database.session import normalize_database_url
+    from app.jobs.migrate_sqlite_to_postgres import migrate_sqlite_to_target
+    import app.models  # noqa: F401
+
+    assert (
+        normalize_database_url("postgres://u:p%231@ep.neon.tech/neondb?sslmode=require")
+        == "postgresql+psycopg://u:p%231@ep.neon.tech:5432/neondb?sslmode=require"
+    )
+    assert (
+        normalize_database_url("postgresql://u:p@ep.neon.tech/neondb?sslmode=require")
+        == "postgresql+psycopg://u:p@ep.neon.tech:5432/neondb?sslmode=require"
+    )
+    assert normalize_database_url("sqlite:///./smartnews.db") == "sqlite:///./smartnews.db"
+
+    backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    src_db = tmp_path / "src.db"
+    tgt_db = tmp_path / "tgt.db"
+    alembic_bin = os.path.join(os.path.dirname(sys.executable), "alembic")
+
+    for path in (src_db, tgt_db):
+        env = os.environ.copy()
+        env["DATABASE_URL"] = f"sqlite:///{path}"
+        subprocess.run([alembic_bin, "upgrade", "head"], cwd=backend_dir, env=env, check=True, capture_output=True)
+
+    # Seed source DB with subscriber, articles (with self-referencing duplicate_of_id), and links
+    src_engine = create_engine(f"sqlite:///{src_db}", future=True)
+    with src_engine.begin() as conn:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        conn.execute(
+            text(
+                "INSERT INTO subscribers (full_name, email, password_hash, is_verified, is_active, is_admin, created_at, updated_at) "
+                "VALUES ('Ada', 'ada@example.com', 'hash123', 1, 1, 0, :ts, :ts)"
+            ),
+            {"ts": now_iso},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO articles (title, url, canonical_url, source, published_at, discovered_at, fetched_at, last_checked_at, created_at, extraction_status) "
+                "VALUES ('Primary Story', 'https://bbc.co.uk/1', 'https://bbc.co.uk/1', 'BBC', :ts, :ts, :ts, :ts, :ts, 'enriched')"
+            ),
+            {"ts": now_iso},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO articles (title, url, canonical_url, source, published_at, discovered_at, fetched_at, last_checked_at, created_at, extraction_status, is_duplicate, duplicate_of_id) "
+                "VALUES ('Dup Story', 'https://bbc.co.uk/2', 'https://bbc.co.uk/2', 'BBC', :ts, :ts, :ts, :ts, :ts, 'rss_only', 1, 1)"
+            ),
+            {"ts": now_iso},
+        )
+        conn.execute(text("INSERT INTO article_categories (article_id, category_id, confidence, is_primary) VALUES (1, 1, 0.9, 1)"))
+        conn.execute(text("INSERT INTO subscriber_preferences (subscriber_id, category_id) VALUES (1, 1)"))
+    src_engine.dispose()
+
+    report1 = migrate_sqlite_to_target(sqlite_path=src_db, target_database_url=f"sqlite:///{tgt_db}")
+    assert report1["categories"]["skipped"] == 9  # already seeded in tgt by Alembic 0001
+    assert report1["subscribers"]["inserted"] == 1
+    assert report1["articles"]["inserted"] == 2
+    assert report1["article_categories"]["inserted"] == 1
+
+    # Re-running migration must be 100% idempotent with 0 duplicates or overwrites
+    report2 = migrate_sqlite_to_target(sqlite_path=src_db, target_database_url=f"sqlite:///{tgt_db}")
+    assert report2["subscribers"]["inserted"] == 0
+    assert report2["subscribers"]["skipped"] == 1
+    assert report2["articles"]["inserted"] == 0
+    assert report2["articles"]["skipped"] == 2
+
+    tgt_engine = create_engine(f"sqlite:///{tgt_db}", future=True)
+    with tgt_engine.connect() as conn:
+        dup_of = conn.execute(text("SELECT duplicate_of_id FROM articles WHERE canonical_url='https://bbc.co.uk/2'")).scalar()
+        assert dup_of == 1
+    tgt_engine.dispose()

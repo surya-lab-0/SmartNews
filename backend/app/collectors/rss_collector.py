@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -395,66 +396,86 @@ class RSSCollector:
         articles, _retries, _status = self._fetch_feed_with_retry(source)
         return articles
 
+    def _collect_source(
+        self, source: RSSFeedSource
+    ) -> tuple[bool, list[RawRSSArticle], RSSFeedLogItem, dict[str, str] | None]:
+        started = time.monotonic()
+        try:
+            articles, retry_count, http_status = self._fetch_feed_with_retry(source)
+            duration_ms = int((time.monotonic() - started) * 1000)
+            status = "success" if articles else "empty"
+            logger.info(
+                "RSS feed '%s' (%s) yielded %d articles",
+                source.name,
+                source.category,
+                len(articles),
+            )
+            return (
+                True,
+                articles,
+                RSSFeedLogItem(
+                    feed_name=source.name,
+                    feed_url=source.url,
+                    primary_category=source.category,
+                    status=status,
+                    articles_discovered=len(articles),
+                    retry_count=retry_count,
+                    http_status=http_status,
+                    duration_ms=duration_ms,
+                ),
+                None,
+            )
+        except Exception as exc:
+            duration_ms = int((time.monotonic() - started) * 1000)
+            resp_obj = getattr(exc, "response", None)
+            raw_code = getattr(resp_obj, "status_code", None)
+            status_code = raw_code if isinstance(raw_code, int) and not isinstance(raw_code, bool) else None
+            logger.warning(
+                "RSS feed unavailable '%s' (%s): %s",
+                source.name,
+                source.url,
+                exc,
+            )
+            return (
+                False,
+                [],
+                RSSFeedLogItem(
+                    feed_name=source.name,
+                    feed_url=source.url,
+                    primary_category=source.category,
+                    status="failed",
+                    articles_discovered=0,
+                    retry_count=self.max_retries,
+                    http_status=status_code,
+                    error_message=str(exc)[:1000],
+                    duration_ms=duration_ms,
+                ),
+                {
+                    "name": source.name,
+                    "url": source.url,
+                    "category": source.category,
+                    "error": str(exc),
+                },
+            )
+
     def collect_all(self) -> RSSCollectionReport:
         report = RSSCollectionReport()
-        for source in self.sources:
+        # Use concurrent fetches in production (new requests.Session per source) while keeping mocked sessions sequential.
+        if self.session is None and len(self.sources) > 1:
+            workers = min(8, len(self.sources))
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                outcomes = list(pool.map(self._collect_source, self.sources))
+        else:
+            outcomes = [self._collect_source(source) for source in self.sources]
+
+        for ok, articles, log_item, failed_info in outcomes:
             report.feeds_checked += 1
-            started = time.monotonic()
-            try:
-                articles, retry_count, http_status = self._fetch_feed_with_retry(source)
-                duration_ms = int((time.monotonic() - started) * 1000)
-                status = "success" if articles else "empty"
+            report.feed_logs.append(log_item)
+            if ok:
                 report.feeds_succeeded += 1
                 report.articles.extend(articles)
-                report.feed_logs.append(
-                    RSSFeedLogItem(
-                        feed_name=source.name,
-                        feed_url=source.url,
-                        primary_category=source.category,
-                        status=status,
-                        articles_discovered=len(articles),
-                        retry_count=retry_count,
-                        http_status=http_status,
-                        duration_ms=duration_ms,
-                    )
-                )
-                logger.info(
-                    "RSS feed '%s' (%s) yielded %d articles",
-                    source.name,
-                    source.category,
-                    len(articles),
-                )
-            except Exception as exc:
-                duration_ms = int((time.monotonic() - started) * 1000)
-                resp_obj = getattr(exc, "response", None)
-                raw_code = getattr(resp_obj, "status_code", None)
-                status_code = raw_code if isinstance(raw_code, int) and not isinstance(raw_code, bool) else None
+            else:
                 report.feeds_failed += 1
-                report.unavailable_feeds.append(
-                    {
-                        "name": source.name,
-                        "url": source.url,
-                        "category": source.category,
-                        "error": str(exc),
-                    }
-                )
-                report.feed_logs.append(
-                    RSSFeedLogItem(
-                        feed_name=source.name,
-                        feed_url=source.url,
-                        primary_category=source.category,
-                        status="failed",
-                        articles_discovered=0,
-                        retry_count=self.max_retries,
-                        http_status=status_code,
-                        error_message=str(exc)[:1000],
-                        duration_ms=duration_ms,
-                    )
-                )
-                logger.warning(
-                    "RSS feed unavailable '%s' (%s): %s",
-                    source.name,
-                    source.url,
-                    exc,
-                )
+                if failed_info is not None:
+                    report.unavailable_feeds.append(failed_info)
         return report

@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, inspect, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, joinedload
 
 from app.auth.dependencies import get_current_admin, get_current_admin_csrf
@@ -632,17 +633,38 @@ def get_database_overview(
     settings = get_settings()
     db_url = settings.database_url
     db_file_path = ""
+    safe_db_path = ""
+    database_name = "smartnews"
     size_bytes = 0
+    dialect_name = db.bind.dialect.name if db.bind else "unknown"
+
     if db_url.startswith("sqlite:///"):
         raw_path = db_url.replace("sqlite:///", "", 1)
         resolved = Path(raw_path).resolve()
         db_file_path = str(resolved)
+        safe_db_path = db_file_path
+        database_name = resolved.name or "smartnews.db"
         if resolved.exists():
             size_bytes = resolved.stat().st_size
+    else:
+        try:
+            parsed_url = make_url(db_url)
+            safe_db_path = parsed_url.render_as_string(hide_password=True)
+            database_name = parsed_url.database or "postgresql"
+        except Exception:
+            safe_db_path = dialect_name
 
-    journal_mode = "unknown"
-    if db.bind and db.bind.dialect.name == "sqlite":
+    journal_mode = dialect_name
+    if dialect_name == "sqlite":
         journal_mode = str(db.execute(text("PRAGMA journal_mode")).scalar() or "sqlite")
+    elif dialect_name == "postgresql":
+        journal_mode = "PostgreSQL (MVCC)"
+        try:
+            pg_size = db.execute(text("SELECT pg_database_size(current_database())")).scalar()
+            if pg_size is not None:
+                size_bytes = int(pg_size)
+        except Exception:
+            size_bytes = 0
 
     tables: list[DbTableSummary] = []
     for table_name, model_cls in INSPECTABLE_TABLES.items():
@@ -657,8 +679,8 @@ def get_database_overview(
         )
 
     return DbOverviewResponse(
-        database_name=Path(db_file_path).name if db_file_path else "smartnews.db",
-        database_path=db_file_path or db_url,
+        database_name=database_name,
+        database_path=safe_db_path or db_file_path or dialect_name,
         size_bytes=size_bytes,
         journal_mode=journal_mode,
         tables=tables,

@@ -119,6 +119,14 @@ class DuplicateMatch:
     same_publisher: bool
 
 
+def _utc_dt(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
 def find_duplicate_match(
     db: Session,
     canonical_url: str,
@@ -130,14 +138,19 @@ def find_duplicate_match(
     published_at=None,
     title_threshold: float = 0.72,
     content_threshold: float = 0.65,
+    preloaded_by_url: dict[str, Article] | None = None,
+    preloaded_candidates: list[Article] | None = None,
 ) -> DuplicateMatch | None:
     """Three-level deduplication: 1) canonical URL, 2) title similarity, 3) content similarity."""
     # Level 1: Exact canonical URL
-    existing = (
-        db.query(Article)
-        .filter(Article.canonical_url == canonical_url)
-        .first()
-    )
+    if preloaded_by_url is not None:
+        existing = preloaded_by_url.get(canonical_url)
+    else:
+        existing = (
+            db.query(Article)
+            .filter(Article.canonical_url == canonical_url)
+            .first()
+        )
     if existing:
         return DuplicateMatch(
             matched_article=existing,
@@ -147,19 +160,33 @@ def find_duplicate_match(
         )
 
     # Candidate window for Level 2 & Level 3
-    query = db.query(Article)
-    if published_at is not None:
-        window_start = published_at - timedelta(days=3)
-        window_end = published_at + timedelta(days=3)
-        query = query.filter(
-            (Article.published_at.is_(None))
-            | (
-                (Article.published_at >= window_start)
-                & (Article.published_at <= window_end)
+    pub_utc = _utc_dt(published_at)
+    if preloaded_candidates is not None:
+        if pub_utc is not None:
+            window_start = pub_utc - timedelta(days=3)
+            window_end = pub_utc + timedelta(days=3)
+            recent_articles = [
+                cand
+                for cand in preloaded_candidates
+                if cand.published_at is None
+                or (window_start <= _utc_dt(cand.published_at) <= window_end)
+            ][:250]
+        else:
+            recent_articles = preloaded_candidates[:250]
+    else:
+        query = db.query(Article)
+        if pub_utc is not None:
+            window_start = pub_utc - timedelta(days=3)
+            window_end = pub_utc + timedelta(days=3)
+            query = query.filter(
+                (Article.published_at.is_(None))
+                | (
+                    (Article.published_at >= window_start)
+                    & (Article.published_at <= window_end)
+                )
             )
-        )
 
-    recent_articles = query.order_by(Article.fetched_at.desc()).limit(250).all()
+        recent_articles = query.order_by(Article.fetched_at.desc()).limit(250).all()
     clean_pub = (publisher or "").strip().lower()
     body_text = content or summary
 

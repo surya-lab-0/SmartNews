@@ -41,7 +41,7 @@ def upgrade() -> None:
         UPDATE articles
         SET last_checked_at = COALESCE(last_checked_at, fetched_at),
             created_at = COALESCE(created_at, discovered_at, fetched_at),
-            is_date_known = CASE WHEN published_at IS NOT NULL THEN 1 ELSE 0 END
+            is_date_known = CASE WHEN published_at IS NOT NULL THEN TRUE ELSE FALSE END
         """
     )
 

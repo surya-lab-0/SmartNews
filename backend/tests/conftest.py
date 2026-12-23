@@ -9,6 +9,9 @@ BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
+# Prevent pytest module imports from binding global SessionLocal to a production .env DATABASE_URL.
+os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
+
 from app.auth.rate_limiter import rate_limiter
 from app.config import get_settings
 from app.database.base import Base
@@ -72,6 +75,8 @@ def client(temp_db_engine, db_session, monkeypatch):
     # Prevent real outbound SMTP during API tests unless explicitly mocked
     from app.services.email_service import EmailSendResult, EmailService
 
+    monkeypatch.setattr("app.main.SessionLocal", TestingSessionLocal)
+    monkeypatch.setattr("app.database.session.SessionLocal", TestingSessionLocal)
     monkeypatch.setattr(
         EmailService,
         "send_email",
