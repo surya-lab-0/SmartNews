@@ -498,6 +498,7 @@ class NewsletterService:
         now_utc: datetime | None = None,
         exclude_already_delivered: bool = True,
         min_importance_score: float | None = None,
+        min_articles: int | None = None,
         max_articles: int | None = None,
         diversify_categories: bool = False,
         precomputed_pool: tuple[list[Article], list[dict]] | None = None,
@@ -612,6 +613,123 @@ class NewsletterService:
             eligible_items = diversified
 
         cap = max_articles if max_articles is not None else self.settings.newsletter_max_articles
+        min_target = min_articles if min_articles is not None else self.settings.newsletter_min_articles
+        if cap is not None and cap > 0 and min_target is not None:
+            min_target = min(min_target, cap)
+
+        if min_target and min_target > 0 and len(eligible_items) < min_target:
+            selected_ids = {art.id for art, _, _ in eligible_items}
+            selected_titles = [art.title for art, _, _ in eligible_items]
+            selected_norm_titles = {normalize_title(t) for t in selected_titles}
+
+            def _try_append_backfill(art: Article) -> bool:
+                if len(eligible_items) >= min_target:
+                    return False
+                if art.id in selected_ids or art.is_duplicate:
+                    return False
+                if art.published_at is None or not art.is_date_known:
+                    if not self.settings.allow_undated_articles_in_newsletter:
+                        return False
+                elif until_utc is not None and _as_utc(art.published_at) >= until_utc:
+                    return False
+
+                matching_links = [
+                    link for link in art.categories if link.category_id in pref_map
+                ]
+                if not matching_links:
+                    return False
+
+                if art.id in delivered_map:
+                    allow_update_recap = (
+                        self.settings.cross_frequency_repeat_policy == "allow_major_update"
+                        and (art.story_update_count or 0) > 0
+                        and art.updated_at_source is not None
+                        and _as_utc(art.updated_at_source) > delivered_map[art.id]
+                    )
+                    if not allow_update_recap:
+                        return False
+
+                norm_t = normalize_title(art.title)
+                if norm_t in selected_norm_titles:
+                    return False
+                if any(
+                    compute_title_similarity(existing_t, art.title)
+                    >= self.settings.dedup_title_similarity_threshold
+                    for existing_t in selected_titles
+                ):
+                    return False
+
+                best_link = max(matching_links, key=lambda l: (l.confidence, l.is_primary))
+                eligible_items.append((art, best_link.category_id, best_link.confidence))
+                selected_ids.add(art.id)
+                selected_titles.append(art.title)
+                selected_norm_titles.add(norm_t)
+                return True
+
+            pref_category_ids = list(pref_map.keys())
+            cat_candidates = (
+                db.query(Article)
+                .options(joinedload(Article.categories).joinedload(ArticleCategory.category))
+                .filter(
+                    Article.is_duplicate.is_(False),
+                    Article.categories.any(ArticleCategory.category_id.in_(pref_category_ids)),
+                )
+                .order_by(Article.published_at.desc().nullslast(), Article.fetched_at.desc())
+                .limit(250)
+                .all()
+            )
+            for art in cat_candidates:
+                self._ensure_article_scored(art, ref_now)
+
+            imp_thresh = (
+                min_importance_score
+                if min_importance_score is not None
+                else self.settings.newsletter_min_importance_score
+            )
+            qual_thresh = self.settings.newsletter_min_quality_score
+
+            # Pass 1: extended-lookback globally qualified stories in chosen categories (preserves strict quality & importance standards)
+            if since_utc is not None:
+                extended_qualified = [
+                    art
+                    for art in cat_candidates
+                    if art.published_at is not None
+                    and _as_utc(art.published_at) < since_utc
+                    and art.quality_score >= qual_thresh
+                    and art.importance_score >= imp_thresh
+                ]
+                extended_qualified.sort(
+                    key=lambda a: (
+                        IMPORTANCE_RANK.get(a.importance_level, 1),
+                        _as_utc(a.published_at or a.fetched_at).timestamp(),
+                        a.importance_score,
+                    ),
+                    reverse=True,
+                )
+                for art in extended_qualified:
+                    if not _try_append_backfill(art) and len(eligible_items) >= min_target:
+                        break
+
+            # Pass 2: high-quality articles near importance threshold (>=45) when strict pool is still < min_target
+            if len(eligible_items) < min_target and min_importance_score is None:
+                near_threshold = [
+                    art
+                    for art in cat_candidates
+                    if art.published_at is not None
+                    and art.quality_score >= max(55.0, qual_thresh)
+                    and art.importance_score >= 45.0
+                ]
+                near_threshold.sort(
+                    key=lambda a: (
+                        a.importance_score,
+                        _as_utc(a.published_at or a.fetched_at).timestamp(),
+                    ),
+                    reverse=True,
+                )
+                for art in near_threshold:
+                    if not _try_append_backfill(art) and len(eligible_items) >= min_target:
+                        break
+
         tz = ZoneInfo(self.settings.timezone)
 
         if cap is not None and cap > 0:

@@ -792,3 +792,133 @@ def test_unbounded_selection_beyond_25_and_optional_cap(db_session):
         max_articles=12,
     )
     assert res_capped.total_selected == 12
+
+
+def test_minimum_25_stories_backfill_when_window_has_fewer(db_session):
+    from app.models.article import ArticleCategory, Category
+    from app.services.newsletter_service import NewsletterService
+
+    now = datetime(2026, 12, 22, 10, 0, tzinfo=timezone.utc)
+    cat_map = {c.category_name: c for c in db_session.query(Category).all()}
+    tech_sub = _make_subscriber(
+        db_session,
+        email="min25@example.com",
+        name="Min 25 Reader",
+        category_id=cat_map["Technology"].id,
+    )
+
+    # 10 stories inside the 24h window + 20 older qualified unread stories from 2-4 days ago (30 total in Technology)
+    headlines_30 = [
+        "European Regulators Approve Open Firmware Mandate for Mobile Devices",
+        "Tokyo Engineers Demonstrate Solid State Cell Exceeding 600 Wh Per Kilogram",
+        "Subsea Fiber Trunk Links Mumbai and Marseille with 400 Terabit Capacity",
+        "Apache Foundation Patches Critical Memory Flaw Across Enterprise Proxies",
+        "Bengaluru Robotics Lab Unveils Warehouse Picking Arm Using Tactile Vision",
+        "Swiss Cryptographers Standardize Lattice Signature Benchmarks",
+        "California Grid Operators Deploy Utility Scale Sodium Storage Banks",
+        "ARM Reveals Reference Server Core Targeting Low Power Edge Clusters",
+        "Montreal Compiler Team Cuts WebAssembly Cold Start Latency by Half",
+        "ISRO Validates Optical Laser Downlink Between Low Earth Orbit Craft",
+        "Dutch Lithography Supplier Ships Next Generation Numerical Aperture Optics",
+        "Mozilla Integrates Hardware Enclave Key Isolation Into Desktop Nightly",
+        "Korean Foundry Begins Pilot Wafer Fabrication on Two Nanometer Gate Node",
+        "Munich Automotive Group Adopts Deterministic Ethernet Across Cockpit Buses",
+        "US Maritime Agency Installs Autonomous Radar Collision Avoidance Fleetwide",
+        "CERN Data Center Transitions Compute Nodes to Direct Liquid Immersion",
+        "Nordic Telecom Consortium Tests Direct Satellite Voice Handset Roaming",
+        "Oxford Materials Group Synthesizes Flexible Perovskite Tandem Panels",
+        "MIT Kernel Researchers Eliminate Lock Contention in NVMe Block Queues",
+        "Singapore Port Automates Crane Telemetry Using Private Five G Slices",
+        "Canadian Microgrid Startup Connects Rural Hospitals via Solar Inverters",
+        "French Sovereign Cloud Provider Launches Confidential Virtual Machines",
+        "Taiwan Packaging Plants Expand Glass Substrate Capacity for Chiplets",
+        "German Rail Modernizes Signaling Network with Fault Tolerant Switches",
+        "Australian Observatory Commissions Acoustic Sensor Array for Ocean Mapping",
+        "Linux Maintainers Merge Real Time Preemption Patches Into Mainline Tree",
+        "Brazilian Fintech Consortium Deploys Instant Settlement Messaging Bus",
+        "Japanese Shipyard Trials Methane Fuel Cell Auxiliary Propulsion Units",
+        "UK Energy Lab Completes Long Duration Compressed Air Cavern Demonstration",
+        "Indian Academic Consortium Releases Multilingual Speech Corpus Under Open License",
+    ]
+    for idx, headline in enumerate(headlines_30):
+        # First 10 inside 24h window; remaining 20 from 2-3 days ago
+        pub_at = now - timedelta(hours=1 + idx) if idx < 10 else now - timedelta(days=2, hours=idx)
+        art = Article(
+            title=headline,
+            url=f"https://reuters.com/tech/min25-{idx}",
+            canonical_url=f"https://reuters.com/tech/min25-{idx}",
+            source="Reuters",
+            publisher="Reuters",
+            summary=f"{headline} technical report summary.",
+            content=" ".join([f"{headline.lower()} technical publication"] * 8),
+            published_at=pub_at,
+            fetched_at=now,
+            discovered_at=now,
+            created_at=now,
+            last_checked_at=now,
+            extraction_status="enriched",
+            extraction_method="trafilatura",
+            quality_score=85.0,
+            quality_status="HIGH_QUALITY",
+            importance_score=72.0,
+            importance_level="HIGH",
+            source_credibility_score=94.0,
+            is_qualified=True,
+        )
+        db_session.add(art)
+        db_session.flush()
+        db_session.add(
+            ArticleCategory(
+                article_id=art.id,
+                category_id=cat_map["Technology"].id,
+                confidence=0.92,
+                is_primary=True,
+            )
+        )
+
+    # Unrelated Sports story inside window must NOT leak into Technology subscriber
+    sports_art = Article(
+        title="Global Cricket Championship Final Set for Melbourne",
+        url="https://bbc.co.uk/sport/min25-cricket",
+        canonical_url="https://bbc.co.uk/sport/min25-cricket",
+        source="BBC Sport",
+        publisher="BBC Sport",
+        summary="Championship tournament details announced.",
+        content=" ".join(["cricket tournament final melbourne stadium"] * 10),
+        published_at=now - timedelta(hours=2),
+        fetched_at=now,
+        discovered_at=now,
+        created_at=now,
+        last_checked_at=now,
+        extraction_status="enriched",
+        extraction_method="trafilatura",
+        quality_score=85.0,
+        quality_status="HIGH_QUALITY",
+        importance_score=75.0,
+        importance_level="HIGH",
+        source_credibility_score=88.0,
+        is_qualified=True,
+    )
+    db_session.add(sports_art)
+    db_session.flush()
+    db_session.add(
+        ArticleCategory(
+            article_id=sports_art.id,
+            category_id=cat_map["Sports"].id,
+            confidence=0.95,
+            is_primary=True,
+        )
+    )
+    db_session.commit()
+
+    ns = NewsletterService()
+    res = ns.select_articles_for_subscriber(
+        db_session,
+        tech_sub,
+        since_utc=now - timedelta(hours=24),
+        now_utc=now,
+        exclude_already_delivered=True,
+    )
+    assert res.total_selected == 25
+    flat_ids = [a["id"] for sec in res.sections for a in sec["articles"]]
+    assert sports_art.id not in flat_ids

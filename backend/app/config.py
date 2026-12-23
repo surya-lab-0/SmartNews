@@ -95,9 +95,11 @@ class Settings(BaseSettings):
     importance_threshold_medium: float = 50.0
 
     # Dynamic newsletter selection safeguards (subscriber-count independent)
+    # newsletter_min_articles backfills up to 25 unread stories in chosen categories when < 25 match.
     # Set newsletter_max_articles = 0 to allow all qualified stories (bounded only by newsletter_max_html_bytes).
     newsletter_min_importance_score: float = 50.0
     newsletter_min_quality_score: float = 40.0
+    newsletter_min_articles: int = 25
     newsletter_max_articles: int = 0
     newsletter_max_html_bytes: int = 180_000
 

@@ -262,39 +262,44 @@ def test_daily_rolling_24h_half_open_boundaries_and_undated_policy(db_session):
         def send_message(self, msg): sent.append(msg)
 
     ns = NewsletterService(email_service=EmailService(smtp_factory=MockSMTP, retry_delay_seconds=0))
-    report = ns.run_for_frequency(db_session, "daily", now_utc=delivery_utc)
-    assert report.newsletters_sent == 1
+    orig_min_articles = ns.settings.newsletter_min_articles
+    ns.settings.newsletter_min_articles = 0
+    try:
+        report = ns.run_for_frequency(db_session, "daily", now_utc=delivery_utc)
+        assert report.newsletters_sent == 1
 
-    delivered_ids = {
-        row[0]
-        for row in db_session.query(EmailDeliveryLog.article_id).filter(EmailDeliveryLog.subscriber_id == sub.id).all()
-    }
-    assert exact_start_art.id in delivered_ids
-    assert inside_art.id in delivered_ids
-    assert late_art.id in delivered_ids
-    assert older_art.id not in delivered_ids
-    assert exact_end_art.id not in delivered_ids
-    assert undated_art.id not in delivered_ids
+        delivered_ids = {
+            row[0]
+            for row in db_session.query(EmailDeliveryLog.article_id).filter(EmailDeliveryLog.subscriber_id == sub.id).all()
+        }
+        assert exact_start_art.id in delivered_ids
+        assert inside_art.id in delivered_ids
+        assert late_art.id in delivered_ids
+        assert older_art.id not in delivered_ids
+        assert exact_end_art.id not in delivered_ids
+        assert undated_art.id not in delivered_ids
 
-    # Next day run receives ONLY exact_end_art (whose published_at == Day 2 period_start), never Day 1 stories; Day 3 is empty!
-    next_day_utc = delivery_utc + timedelta(days=1)
-    report2 = ns.run_for_frequency(db_session, "daily", now_utc=next_day_utc)
-    assert report2.newsletters_sent == 1
-    day2_delivered_ids = {
-        row[0]
-        for row in db_session.query(EmailDeliveryLog.article_id)
-        .filter(
-            EmailDeliveryLog.subscriber_id == sub.id,
-            EmailDeliveryLog.period_start == delivery_utc,
-        )
-        .all()
-    }
-    assert day2_delivered_ids == {exact_end_art.id}
+        # Next day run receives ONLY exact_end_art (whose published_at == Day 2 period_start), never Day 1 stories; Day 3 is empty!
+        next_day_utc = delivery_utc + timedelta(days=1)
+        report2 = ns.run_for_frequency(db_session, "daily", now_utc=next_day_utc)
+        assert report2.newsletters_sent == 1
+        day2_delivered_ids = {
+            row[0]
+            for row in db_session.query(EmailDeliveryLog.article_id)
+            .filter(
+                EmailDeliveryLog.subscriber_id == sub.id,
+                EmailDeliveryLog.period_start == delivery_utc,
+            )
+            .all()
+        }
+        assert day2_delivered_ids == {exact_end_art.id}
 
-    day3_utc = delivery_utc + timedelta(days=2)
-    report3 = ns.run_for_frequency(db_session, "daily", now_utc=day3_utc)
-    assert report3.newsletters_sent == 0
-    assert report3.newsletters_skipped_empty == 1
+        day3_utc = delivery_utc + timedelta(days=2)
+        report3 = ns.run_for_frequency(db_session, "daily", now_utc=day3_utc)
+        assert report3.newsletters_sent == 0
+        assert report3.newsletters_skipped_empty == 1
+    finally:
+        ns.settings.newsletter_min_articles = orig_min_articles
 
 
 # ---------------------------------------------------------------------------
