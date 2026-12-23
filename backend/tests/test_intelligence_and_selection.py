@@ -688,3 +688,107 @@ def test_pipeline_cross_publisher_coverage_and_admin_monitoring(client, db_sessi
 
     feed_logs = client.get("/api/v1/admin/feed-logs").json()
     assert len(feed_logs) == 1
+
+
+def test_unbounded_selection_beyond_25_and_optional_cap(db_session):
+    from app.models.article import ArticleCategory, Category
+    from app.services.newsletter_service import NewsletterService
+
+    now = datetime(2026, 12, 22, 10, 0, tzinfo=timezone.utc)
+    cat_map = {c.category_name: c for c in db_session.query(Category).all()}
+    tech_sub = _make_subscriber(
+        db_session,
+        email="unbounded@example.com",
+        name="Unbounded Reader",
+        category_id=cat_map["Technology"].id,
+    )
+
+    # Create 30 genuinely distinct qualified articles in Technology (above the old fixed 25 cap)
+    distinct_headlines = [
+        "European Regulators Approve Open Firmware Mandate for Mobile Devices",
+        "Tokyo Engineers Demonstrate Solid State Cell Exceeding 600 Wh Per Kilogram",
+        "Subsea Fiber Trunk Links Mumbai and Marseille with 400 Terabit Capacity",
+        "Apache Foundation Patches Critical Memory Flaw Across Enterprise Proxies",
+        "Bengaluru Robotics Lab Unveils Warehouse Picking Arm Using Tactile Vision",
+        "Swiss Cryptographers Standardize Lattice Signature Benchmarks",
+        "California Grid Operators Deploy Utility Scale Sodium Storage Banks",
+        "ARM Reveals Reference Server Core Targeting Low Power Edge Clusters",
+        "Montreal Compiler Team Cuts WebAssembly Cold Start Latency by Half",
+        "ISRO Validates Optical Laser Downlink Between Low Earth Orbit Craft",
+        "Dutch Lithography Supplier Ships Next Generation Numerical Aperture Optics",
+        "Mozilla Integrates Hardware Enclave Key Isolation Into Desktop Nightly",
+        "Korean Foundry Begins Pilot Wafer Fabrication on Two Nanometer Gate Node",
+        "Munich Automotive Group Adopts Deterministic Ethernet Across Cockpit Buses",
+        "US Maritime Agency Installs Autonomous Radar Collision Avoidance Fleetwide",
+        "CERN Data Center Transitions Compute Nodes to Direct Liquid Immersion",
+        "Nordic Telecom Consortium Tests Direct Satellite Voice Handset Roaming",
+        "Oxford Materials Group Synthesizes Flexible Perovskite Tandem Panels",
+        "MIT Kernel Researchers Eliminate Lock Contention in NVMe Block Queues",
+        "Singapore Port Automates Crane Telemetry Using Private Five G Slices",
+        "Canadian Microgrid Startup Connects Rural Hospitals via Solar Inverters",
+        "French Sovereign Cloud Provider Launches Confidential Virtual Machines",
+        "Taiwan Packaging Plants Expand Glass Substrate Capacity for Chiplets",
+        "German Rail Modernizes Signaling Network with Fault Tolerant Switches",
+        "Australian Observatory Commissions Acoustic Sensor Array for Ocean Mapping",
+        "Linux Maintainers Merge Real Time Preemption Patches Into Mainline Tree",
+        "Brazilian Fintech Consortium Deploys Instant Settlement Messaging Bus",
+        "Japanese Shipyard Trials Methane Fuel Cell Auxiliary Propulsion Units",
+        "UK Energy Lab Completes Long Duration Compressed Air Cavern Demonstration",
+        "Indian Academic Consortium Releases Multilingual Speech Corpus Under Open License",
+    ]
+    for idx, headline in enumerate(distinct_headlines):
+        art = Article(
+            title=headline,
+            url=f"https://reuters.com/tech/unbounded-{idx}",
+            canonical_url=f"https://reuters.com/tech/unbounded-{idx}",
+            source="Reuters",
+            publisher="Reuters",
+            summary=f"{headline} according to technical documentation released today.",
+            content=" ".join([f"{headline.lower()} technical report publication"] * 8),
+            published_at=now - timedelta(hours=1, minutes=idx),
+            fetched_at=now,
+            discovered_at=now,
+            created_at=now,
+            last_checked_at=now,
+            extraction_status="enriched",
+            extraction_method="trafilatura",
+            quality_score=85.0,
+            quality_status="HIGH_QUALITY",
+            importance_score=72.0,
+            importance_level="HIGH",
+            source_credibility_score=94.0,
+            is_qualified=True,
+        )
+        db_session.add(art)
+        db_session.flush()
+        db_session.add(
+            ArticleCategory(
+                article_id=art.id,
+                category_id=cat_map["Technology"].id,
+                confidence=0.92,
+                is_primary=True,
+            )
+        )
+    db_session.commit()
+
+    ns = NewsletterService()
+    # Default newsletter_max_articles == 0 returns ALL 30 qualified stories (no fixed 25 cap)
+    res_unbounded = ns.select_articles_for_subscriber(
+        db_session,
+        tech_sub,
+        since_utc=now - timedelta(hours=24),
+        now_utc=now,
+        exclude_already_delivered=False,
+    )
+    assert res_unbounded.total_selected == 30
+
+    # Explicit optional cap is still respected if configured
+    res_capped = ns.select_articles_for_subscriber(
+        db_session,
+        tech_sub,
+        since_utc=now - timedelta(hours=24),
+        now_utc=now,
+        exclude_already_delivered=False,
+        max_articles=12,
+    )
+    assert res_capped.total_selected == 12

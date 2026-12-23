@@ -614,8 +614,12 @@ class NewsletterService:
         cap = max_articles if max_articles is not None else self.settings.newsletter_max_articles
         tz = ZoneInfo(self.settings.timezone)
 
-        selected_items = eligible_items[:cap]
-        truncated_items = eligible_items[cap:]
+        if cap is not None and cap > 0:
+            selected_items = eligible_items[:cap]
+            truncated_items = eligible_items[cap:]
+        else:
+            selected_items = eligible_items
+            truncated_items = []
 
         for art, _cat_id, _conf in truncated_items:
             decisions.append(
@@ -792,7 +796,12 @@ class NewsletterService:
         if not sections:
             global_pool, _ = self.build_global_news_pool(db, since_utc=None, now_utc=now_utc)
             if global_pool:
-                top_articles = global_pool[: self.settings.newsletter_max_articles]
+                fallback_cap = self.settings.newsletter_max_articles
+                top_articles = (
+                    global_pool[:fallback_cap]
+                    if fallback_cap and fallback_cap > 0
+                    else global_pool
+                )
                 sections = [
                     {
                         "category_name": "Top Global Stories",

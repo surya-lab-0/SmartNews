@@ -95,9 +95,10 @@ class Settings(BaseSettings):
     importance_threshold_medium: float = 50.0
 
     # Dynamic newsletter selection safeguards (subscriber-count independent)
+    # Set newsletter_max_articles = 0 to allow all qualified stories (bounded only by newsletter_max_html_bytes).
     newsletter_min_importance_score: float = 50.0
     newsletter_min_quality_score: float = 40.0
-    newsletter_max_articles: int = 25
+    newsletter_max_articles: int = 0
     newsletter_max_html_bytes: int = 180_000
 
     rate_limit_enabled: bool = True
