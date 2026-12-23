@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --color-ink: #0f172a;
+  --color-ink-muted: #475569;
+  --color-navy: #132238;
+  --color-paper: #faf8f5;
+  --color-paper-alt: #f3efe6;
+  --color-accent: #1d4ed8;
+  --color-accent-hover: #1e40af;
+  --color-warm: #b45309;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background-color: var(--color-paper);
+  }
+
+  /* Ensure visible, accessible focus rings for keyboard navigation */
+  :focus-visible {
+    outline: 2px solid #1d4ed8;
+    outline-offset: 2px;
+  }
+}
+
+@keyframes editorialRise {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes editorialDeckEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes editorialCardSwap {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes editorialFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes progressSweep {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.animate-hero-1 {
+  animation: editorialRise 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.04s both;
+}
+
+.animate-hero-2 {
+  animation: editorialRise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.14s both;
+}
+
+.animate-hero-3 {
+  animation: editorialRise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.24s both;
+}
+
+.animate-hero-4 {
+  animation: editorialRise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.34s both;
+}
+
+.animate-hero-5 {
+  animation: editorialRise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.44s both;
+}
+
+.animate-hero-deck {
+  animation: editorialDeckEnter 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both;
+}
+
+.animate-hero-float {
+  animation: editorialFloat 6.5s ease-in-out 1.1s infinite;
+}
+
+.animate-edition-swap {
+  animation: editorialCardSwap 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-edition-progress {
+  transform-origin: left center;
+  animation: progressSweep 4.5s linear infinite;
+}
+
+.editorial-card {
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.28s ease,
+    background-color 0.28s ease;
+}
+
+.editorial-card:hover {
+  transform: translateY(-5px);
+  box-shadow:
+    0 18px 34px -16px rgba(19, 34, 56, 0.16),
+    0 6px 12px -6px rgba(29, 78, 216, 0.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hero-1,
+  .animate-hero-2,
+  .animate-hero-3,
+  .animate-hero-4,
+  .animate-hero-5,
+  .animate-hero-deck,
+  .animate-hero-float,
+  .animate-edition-swap,
+  .animate-edition-progress {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .editorial-card,
+  .editorial-card:hover {
+    transition: none !important;
+    transform: none !important;
+  }
+}

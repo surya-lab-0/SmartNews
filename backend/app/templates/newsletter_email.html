@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="x-apple-disable-message-reformatting" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="supported-color-schemes" content="light dark" />
+  <title>SmartNews — {{ period_heading }}</title>
+  <!--[if mso]>
+  <noscript>
+    <xml>
+      <o:OfficeDocumentSettings>
+        <o:PixelsPerInch>96</o:PixelsPerInch>
+      </o:OfficeDocumentSettings>
+    </xml>
+  </noscript>
+  <![endif]-->
+  <style type="text/css">
+    body, table, td, p, a, h1, h2, h3 {
+      -webkit-text-size-adjust: 100%;
+      -ms-text-size-adjust: 100%;
+    }
+    table, td {
+      mso-table-lspace: 0pt;
+      mso-table-rspace: 0pt;
+    }
+    img {
+      -ms-interpolation-mode: bicubic;
+      border: 0;
+      outline: none;
+      text-decoration: none;
+    }
+    a[x-apple-data-detectors] {
+      color: inherit !important;
+      text-decoration: none !important;
+    }
+    @media only screen and (max-width: 620px) {
+      .outer-pad {
+        padding: 12px 8px !important;
+      }
+      .main-shell {
+        border-radius: 10px !important;
+      }
+      .mast-pad {
+        padding: 22px 16px !important;
+      }
+      .highlights-pad {
+        padding: 20px 16px 4px !important;
+      }
+      .highlights-box {
+        padding: 16px 14px !important;
+      }
+      .content-pad {
+        padding: 8px 16px 24px !important;
+      }
+      .card-pad {
+        padding: 16px !important;
+      }
+      .footer-pad {
+        padding: 20px 16px !important;
+      }
+      .stack-col,
+      .stack-right {
+        display: block !important;
+        width: 100% !important;
+        text-align: left !important;
+      }
+      .stack-right {
+        padding-top: 10px !important;
+      }
+      .hero-title {
+        font-size: 23px !important;
+        line-height: 1.25 !important;
+      }
+      .article-title {
+        font-size: 18px !important;
+        line-height: 1.35 !important;
+      }
+      .cta-link {
+        display: inline-block !important;
+        padding: 10px 16px !important;
+      }
+    }
+    @media (prefers-color-scheme: dark) {
+      .email-bg {
+        background-color: #0b1120 !important;
+      }
+      .main-shell {
+        background-color: #111827 !important;
+        border-color: #1f2937 !important;
+      }
+      .highlights-surface {
+        background-color: #172554 !important;
+        border-color: #1e3a8a !important;
+      }
+      .card-surface {
+        background-color: #182235 !important;
+        border-color: #283548 !important;
+      }
+      .dark-text {
+        color: #f1f5f9 !important;
+      }
+      .muted-text {
+        color: #cbd5e1 !important;
+      }
+      .cat-rule {
+        border-top-color: #334155 !important;
+      }
+      .footer-surface {
+        background-color: #0f172a !important;
+        border-top-color: #1f2937 !important;
+      }
+      .cta-surface {
+        background-color: #1e3a8a !important;
+        border-color: #3b82f6 !important;
+      }
+      .cta-link {
+        color: #dbeafe !important;
+      }
+      .count-pill {
+        background-color: #1e293b !important;
+        border-color: #334155 !important;
+        color: #cbd5e1 !important;
+      }
+      .badge-high {
+        background-color: #1e3a8a !important;
+        border-color: #3b82f6 !important;
+        color: #bfdbfe !important;
+      }
+      .badge-breaking {
+        background-color: #450a0a !important;
+        border-color: #991b1b !important;
+        color: #fecaca !important;
+      }
+    }
+  </style>
+</head>
+<body class="email-bg" style="margin:0;padding:0;background-color:#F4F6FA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#10182B;">
+  <!-- Inbox Preheader Text (hidden visually, shown in inbox snippets) -->
+  <div style="display:none;font-size:1px;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;mso-hide:all;">
+    {{ period_heading }} — {{ total_articles }} curated {{ 'story' if total_articles == 1 else 'stories' }} across {{ sections|length }} {{ 'category' if sections|length == 1 else 'categories' }}.
+  </div>
+
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="email-bg" style="background-color:#F4F6FA;">
+    <tr>
+      <td align="center" class="outer-pad" style="padding:24px 12px;">
+        <!--[if mso]>
+        <table role="presentation" width="680" align="center" cellspacing="0" cellpadding="0" border="0">
+          <tr>
+            <td>
+        <![endif]-->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="main-shell" style="width:100%;max-width:680px;margin:0 auto;background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;">
+
+          <!-- 1. Editorial Masthead Header -->
+          <tr>
+            <td class="mast-pad" style="padding:28px 32px;background-color:#10182B;color:#FFFFFF;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td align="left" valign="middle" class="stack-col">
+                    <span style="font-family:Georgia,'Times New Roman',Times,serif;font-size:26px;font-weight:700;letter-spacing:-0.01em;color:#FFFFFF;line-height:1.1;">
+                      SMART<span style="color:#60A5FA;">NEWS</span>
+                    </span>
+                  </td>
+                  <td align="right" valign="middle" class="stack-right">
+                    <span style="display:inline-block;padding:5px 11px;border-radius:4px;background-color:#1E293B;border:1px solid #334155;font-size:11px;font-weight:700;color:#93C5FD;text-transform:uppercase;letter-spacing:0.1em;line-height:1.2;">
+                      {{ frequency_label|upper }} EDITION
+                    </span>
+                  </td>
+                </tr>
+              </table>
+
+              <h1 class="hero-title" style="margin:18px 0 8px;font-family:Georgia,'Times New Roman',Times,serif;font-size:26px;font-weight:700;line-height:1.24;letter-spacing:-0.01em;color:#FFFFFF;">
+                Your News, Thoughtfully Curated.
+              </h1>
+
+              <p style="margin:0 0 12px;font-size:15px;line-height:1.5;color:#E2E8F0;">
+                {{ greeting_text }}, <strong style="color:#FFFFFF;">{{ subscriber_name }}</strong>.
+              </p>
+
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-top:1px solid #26334D;padding-top:12px;">
+                <tr>
+                  <td style="padding-top:12px;font-size:13px;line-height:1.5;color:#CBD5E1;">
+                    <span style="color:#FFFFFF;font-weight:600;">{{ newsletter_date }}</span>
+                    &nbsp;&bull;&nbsp;
+                    {{ period_heading }}<br />
+                    <span style="color:#93C5FD;font-weight:600;">
+                      {{ total_articles }} curated {{ 'story' if total_articles == 1 else 'stories' }} | {{ sections|length }} {{ 'category' if sections|length == 1 else 'categories' }}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- 2. Executive Highlights Section -->
+          {% if highlights %}
+          <tr>
+            <td class="highlights-pad" style="padding:26px 32px 6px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="highlights-surface" style="background-color:#F0F5FF;border:1px solid #DBEAFE;border-left:4px solid #2563EB;border-radius:8px;">
+                <tr>
+                  <td class="highlights-box" style="padding:20px 22px;">
+                    <p style="margin:0 0 14px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.11em;color:#2563EB;line-height:1.3;">
+                      THE STORIES WORTH YOUR ATTENTION
+                    </p>
+
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                      {% for item in highlights %}
+                      <tr>
+                        <td valign="top" width="32" style="width:32px;padding:{% if not loop.first %}10px{% else %}0{% endif %} 10px 6px 0;font-family:Georgia,'Times New Roman',Times,serif;font-size:15px;font-weight:700;color:#2563EB;line-height:1.35;">
+                          {{ '%02d' % loop.index }}
+                        </td>
+                        <td valign="top" style="padding:{% if not loop.first %}10px{% else %}0{% endif %} 0 {% if not loop.last %}10px{% else %}0{% endif %} 0;{% if not loop.last %}border-bottom:1px solid #DBEAFE;{% endif %}">
+                          <p style="margin:0 0 3px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.09em;color:#2563EB;line-height:1.3;">
+                            {{ item.category_name }}
+                          </p>
+                          <p style="margin:0 0 3px;font-family:Georgia,'Times New Roman',Times,serif;font-size:15px;font-weight:700;line-height:1.38;overflow-wrap:break-word;word-wrap:break-word;">
+                            <a href="{{ item.url }}" class="dark-text" style="color:#10182B;text-decoration:none;">
+                              {{ item.title }}
+                            </a>
+                          </p>
+                          <p class="muted-text" style="margin:0;font-size:12px;line-height:1.4;color:#526075;">
+                            {{ item.source }}
+                          </p>
+                        </td>
+                      </tr>
+                      {% endfor %}
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          {% endif %}
+
+          <!-- 3. Category Sections & Editorial Article Cards -->
+          <tr>
+            <td class="content-pad" style="padding:10px 32px 32px;">
+              {% for section in sections %}
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:28px;">
+                <!-- Editorial Category Header -->
+                <tr>
+                  <td class="cat-rule" style="border-top:2px solid #10182B;padding-top:14px;padding-bottom:6px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td align="left" valign="bottom" class="stack-col">
+                          <h2 class="dark-text" style="margin:0;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:#10182B;line-height:1.3;">
+                            <span style="color:#2563EB;">&#9632;</span>&nbsp;&nbsp;{{ section.category_name }}
+                          </h2>
+                          {% if section.category_description %}
+                          <p class="muted-text" style="margin:4px 0 0;font-size:13px;line-height:1.45;color:#526075;">
+                            {{ section.category_description }}
+                          </p>
+                          {% endif %}
+                        </td>
+                        <td align="right" valign="top" class="stack-right" style="white-space:nowrap;">
+                          <span class="count-pill" style="display:inline-block;padding:3px 9px;border-radius:999px;background-color:#F1F5F9;border:1px solid #E2E8F0;font-size:11px;font-weight:700;color:#475569;line-height:1.3;">
+                            {{ section.articles|length }} {{ 'story' if section.articles|length == 1 else 'stories' }}
+                          </span>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- Article Cards in Category -->
+                {% for article in section.articles %}
+                <tr>
+                  <td style="padding-top:14px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="card-surface" style="background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;">
+                      <tr>
+                        <td class="card-pad" style="padding:20px 22px;">
+                          <!-- Card Metadata Row -->
+                          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                            <tr>
+                              <td align="left" valign="middle" style="font-size:12px;line-height:1.5;color:#526075;">
+                                <span style="font-weight:700;color:#2563EB;">#{{ '%02d' % loop.index }}</span>
+                                &nbsp;&bull;&nbsp;
+                                <strong class="dark-text" style="color:#1E293B;font-weight:600;">{{ article.source }}</strong>
+                                {% if article.published_label %}
+                                &nbsp;&bull;&nbsp;
+                                <span class="muted-text" style="color:#526075;">{{ article.published_label }}</span>
+                                {% endif %}
+                                {% if article.importance_level == 'CRITICAL' %}
+                                &nbsp;
+                                <span class="badge-breaking" style="display:inline-block;margin-top:2px;padding:2px 7px;border-radius:4px;background-color:#FEF2F2;border:1px solid #FECACA;font-size:10px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#B91C1C;line-height:1.2;">
+                                  BREAKING
+                                </span>
+                                {% elif article.importance_level == 'HIGH' %}
+                                &nbsp;
+                                <span class="badge-high" style="display:inline-block;margin-top:2px;padding:2px 7px;border-radius:4px;background-color:#EFF6FF;border:1px solid #BFDBFE;font-size:10px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#1D4ED8;line-height:1.2;">
+                                  HIGH IMPORTANCE
+                                </span>
+                                {% endif %}
+                                {% if article.is_rss_fallback %}
+                                &nbsp;<span class="muted-text" style="font-size:11px;color:#64748B;">(Brief Summary)</span>
+                                {% endif %}
+                              </td>
+                            </tr>
+                          </table>
+
+                          <!-- Optional Article Featured Image (omitted cleanly when unavailable) -->
+                          {% if article.image_url %}
+                          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:12px;">
+                            <tr>
+                              <td>
+                                <a href="{{ article.url }}" style="display:block;text-decoration:none;">
+                                  <img src="{{ article.image_url }}" alt="{{ article.title }}" width="600" style="display:block;width:100%;max-width:100%;height:auto;max-height:280px;object-fit:cover;border-radius:8px;border:1px solid #E2E8F0;" />
+                                </a>
+                              </td>
+                            </tr>
+                          </table>
+                          {% endif %}
+
+                          <!-- Editorial Serif Headline -->
+                          <h3 class="article-title" style="margin:12px 0 8px;font-family:Georgia,'Times New Roman',Times,serif;font-size:20px;font-weight:700;line-height:1.32;color:#10182B;overflow-wrap:break-word;word-wrap:break-word;">
+                            <a href="{{ article.url }}" class="dark-text" style="color:#10182B;text-decoration:none;">
+                              {{ article.title }}
+                            </a>
+                          </h3>
+
+                          <!-- Concise Editorial Summary -->
+                          {% if article.summary %}
+                          <p class="muted-text" style="margin:0 0 16px;font-size:15px;line-height:1.62;color:#475569;overflow-wrap:break-word;word-wrap:break-word;">
+                            {{ article.summary }}
+                          </p>
+                          {% endif %}
+
+                          <!-- Refined Read Full Story CTA -->
+                          <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                            <tr>
+                              <td class="cta-surface" style="border-radius:6px;background-color:#EFF6FF;border:1px solid #BFDBFE;">
+                                <a href="{{ article.url }}" class="cta-link" style="display:inline-block;padding:9px 16px;font-size:13px;font-weight:700;color:#2563EB;text-decoration:none;line-height:1.3;">
+                                  Read Full Story &rarr;
+                                </a>
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+                {% endfor %}
+              </table>
+              {% endfor %}
+            </td>
+          </tr>
+
+          <!-- 4. Editorial Footer -->
+          <tr>
+            <td class="footer-pad footer-surface" style="padding:26px 32px;background-color:#F8FAFC;border-top:1px solid #E2E8F0;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td align="left" valign="top" class="stack-col">
+                    <p class="dark-text" style="margin:0 0 4px;font-family:Georgia,'Times New Roman',Times,serif;font-size:17px;font-weight:700;color:#10182B;">
+                      Smart<span style="color:#2563EB;">News</span>
+                    </p>
+                    <p class="muted-text" style="margin:0;font-size:13px;line-height:1.5;color:#526075;">
+                      Your interests. Your news. One thoughtful briefing.
+                    </p>
+                  </td>
+                  <td align="right" valign="top" class="stack-right" style="font-size:13px;line-height:1.6;">
+                    <a href="{{ preferences_url }}" style="display:inline-block;color:#2563EB;font-weight:600;text-decoration:underline;padding:2px 0;">
+                      Manage Preferences
+                    </a>
+                    <span class="muted-text" style="color:#94A3B8;">&nbsp;&nbsp;|&nbsp;&nbsp;</span>
+                    <a href="{{ unsubscribe_url }}" class="muted-text" style="display:inline-block;color:#475569;font-weight:600;text-decoration:underline;padding:2px 0;">
+                      Unsubscribe
+                    </a>
+                  </td>
+                </tr>
+                <tr>
+                  <td colspan="2" style="padding-top:14px;border-top:1px solid #E2E8F0;margin-top:14px;">
+                    <p class="muted-text" style="margin:12px 0 0;font-size:12px;line-height:1.55;color:#64748B;">
+                      &copy; {{ current_year }} SmartNews. All original reporting remains the property of the respective publishers linked above. You are receiving this email because you verified your SmartNews subscription.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+        </table>
+        <!--[if mso]>
+            </td>
+          </tr>
+        </table>
+        <![endif]-->
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
