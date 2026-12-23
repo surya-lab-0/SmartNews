@@ -1,8 +1,13 @@
 import axios from 'axios';
 
+const isStandaloneViteDev =
+  import.meta.env.DEV &&
+  typeof window !== 'undefined' &&
+  window.location.port === '5173';
+
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
-  (import.meta.env.PROD ? '/api/v1' : 'http://localhost:8000/api/v1');
+  (isStandaloneViteDev ? 'http://localhost:8000/api/v1' : '/api/v1');
 
 const MUTATING_METHODS = new Set(['post', 'put', 'patch', 'delete']);
 
