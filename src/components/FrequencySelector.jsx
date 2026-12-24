@@ -32,7 +32,7 @@ export default function FrequencySelector({
   return (
     <div>
       <p className="text-sm text-slate-600">
-        Choose how often you would like SmartNews to deliver your curated edition.
+        Choose how often you would like Auvyrix to deliver your curated edition.
       </p>
 
       <div

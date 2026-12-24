@@ -15,11 +15,11 @@ if str(BACKEND_DIR) not in sys.path:
 
 def _build_app() -> FastAPI:
     try:
-        from app.main import app as smartnews_app
+        from app.main import app as auvyrix_app
 
-        return smartnews_app
+        return auvyrix_app
     except Exception as exc:  # pragma: no cover - diagnostic guard for serverless cold start
-        logging.exception("SmartNews backend import failed: %s", exc)
+        logging.exception("Auvyrix backend import failed: %s", exc)
         exc_name = type(exc).__name__
         raw_msg = str(exc)
         safe_msg = (
@@ -33,7 +33,7 @@ def _build_app() -> FastAPI:
             if "://" not in line and "password" not in line.lower() and "@" not in line
         ]
 
-        fallback = FastAPI(title="SmartNews API (Diagnostic Fallback)")
+        fallback = FastAPI(title="Auvyrix API (Diagnostic Fallback)")
 
         @fallback.api_route("/{full_path:path}", methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"])
         def _startup_diagnostic_handler(full_path: str):

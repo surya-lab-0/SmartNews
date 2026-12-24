@@ -34,7 +34,7 @@ def _register_jobs(scheduler, settings, tz: ZoneInfo) -> None:
             timezone=tz,
         ),
         id="daily_news_collection",
-        name=f"Daily SmartNews RSS & Scraper Collection ({settings.collection_hour:02d}:{settings.collection_minute:02d} IST)",
+        name=f"Daily Auvyrix RSS & Scraper Collection ({settings.collection_hour:02d}:{settings.collection_minute:02d} IST)",
         max_instances=1,
         coalesce=True,
         misfire_grace_time=43200,
@@ -252,8 +252,8 @@ def run_startup_catchup_if_stale() -> None:
 if __name__ == "__main__":
     run_startup_catchup_if_stale()
     sched = build_scheduler()
-    logger.info("Starting SmartNews standalone APScheduler process...")
+    logger.info("Starting Auvyrix standalone APScheduler process...")
     try:
         sched.start()
     except (KeyboardInterrupt, SystemExit):
-        logger.info("SmartNews scheduler stopped.")
+        logger.info("Auvyrix scheduler stopped.")

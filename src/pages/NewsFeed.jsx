@@ -69,7 +69,7 @@ export default function NewsFeed() {
       <PageHeader
         eyebrow="Editorial Feed"
         title="Latest Collected Stories"
-        description="Browse recently collected headlines organized across SmartNews topics."
+        description="Browse recently collected headlines organized across Auvyrix topics."
       />
 
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">

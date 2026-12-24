@@ -65,8 +65,8 @@ export default function Unsubscribe() {
     <div>
       <PageHeader
         eyebrow="Email Preferences"
-        title="Unsubscribe from SmartNews"
-        description="Confirm whether you would like to stop receiving SmartNews newsletter editions."
+        title="Unsubscribe from Auvyrix"
+        description="Confirm whether you would like to stop receiving Auvyrix newsletter editions."
       />
 
       <div className="mx-auto max-w-lg px-4 py-12 sm:px-6">

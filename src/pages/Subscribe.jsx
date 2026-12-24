@@ -51,7 +51,7 @@ export default function Subscribe() {
     <div>
       <PageHeader
         eyebrow="Newsletter Registration"
-        title="Start Your SmartNews Subscription"
+        title="Start Your Auvyrix Subscription"
         description="Create your subscriber account, choose your preferred news categories, and select a delivery schedule tailored to your reading routine."
       />
 

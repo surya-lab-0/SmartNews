@@ -35,7 +35,7 @@ def run_newsletter_job(frequency: str) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run SmartNews newsletter distribution.")
+    parser = argparse.ArgumentParser(description="Run Auvyrix newsletter distribution.")
     parser.add_argument(
         "--frequency",
         required=True,

@@ -8,7 +8,7 @@ const SAMPLE_EDITIONS = [
     id: 'morning',
     tabLabel: 'Morning',
     cadence: 'Daily',
-    title: 'SmartNews Morning Briefing',
+    title: 'Auvyrix Morning Briefing',
     stories: [
       {
         category: 'Technology',
@@ -240,7 +240,7 @@ export default function HeroSection() {
 
           <div
             role="img"
-            aria-label="Interactive illustration of a personalized SmartNews email briefing preview"
+            aria-label="Interactive illustration of a personalized Auvyrix email briefing preview"
             className="animate-hero-float relative overflow-hidden rounded-2xl border border-stone-200 bg-[#FAF8F5] p-4 shadow-lg shadow-slate-900/5"
           >
             <div className="relative overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">

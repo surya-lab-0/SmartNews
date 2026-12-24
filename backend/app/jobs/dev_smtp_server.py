@@ -86,7 +86,7 @@ async def handle_smtp_client(
 async def run_dev_smtp_server(host: str = "127.0.0.1", port: int = 1025) -> None:
     server = await asyncio.start_server(handle_smtp_client, host, port)
     logger.info(
-        "SmartNews local dev SMTP server listening on %s:%d (prints emails to stdout)",
+        "Auvyrix local dev SMTP server listening on %s:%d (prints emails to stdout)",
         host,
         port,
     )

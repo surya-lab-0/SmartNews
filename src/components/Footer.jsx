@@ -100,7 +100,7 @@ export default function Footer() {
                   onClick={(e) => handleLinkClick(e, '/about')}
                   className="transition-colors hover:text-blue-700"
                 >
-                  About SmartNews
+                  About Auvyrix
                 </Link>
               </li>
               <li>
@@ -135,7 +135,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-stone-200 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
-          <p>&copy; {new Date().getFullYear()} SmartNews. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} Auvyrix. All rights reserved.</p>
           <p>Curated editorial news briefings tailored to your interests.</p>
         </div>
       </div>

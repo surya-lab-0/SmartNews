@@ -7,7 +7,7 @@ const PLACEHOLDER_CONTENT = {
     eyebrow: 'Legal Placeholder',
     title: 'Privacy Policy (Placeholder)',
     description:
-      'This placeholder outlines where SmartNews privacy practices will be published prior to production launch.',
+      'This placeholder outlines where Auvyrix privacy practices will be published prior to production launch.',
     points: [
       'During this frontend-only phase, no personal information is transmitted to a server or stored in a database.',
       'This policy outlines how subscriber email addresses, category selections, and delivery schedules are protected.',
@@ -18,18 +18,18 @@ const PLACEHOLDER_CONTENT = {
     eyebrow: 'Legal Placeholder',
     title: 'Terms and Conditions (Placeholder)',
     description:
-      'This placeholder marks where SmartNews service terms will appear once the platform goes live.',
+      'This placeholder marks where Auvyrix service terms will appear once the platform goes live.',
     points: [
-      'SmartNews is currently presented as a frontend user interface demonstration.',
+      'Auvyrix is currently presented as a frontend user interface demonstration.',
       'No real newsletter subscriptions, email deliveries, or user accounts are active in this phase.',
       'Full terms governing editorial curation, permitted usage, and service availability will be finalized alongside backend deployment.',
     ],
   },
   contact: {
     eyebrow: 'Support Placeholder',
-    title: 'Contact SmartNews (Placeholder)',
+    title: 'Contact Auvyrix (Placeholder)',
     description:
-      'Official contact channels will be published here once the SmartNews service launches.',
+      'Official contact channels will be published here once the Auvyrix service launches.',
     points: [
       'No live support inbox, phone line, or physical mailing address is configured during frontend development.',
       'When Phase 2 backend services are deployed, subscribers will be able to reach support and editorial feedback channels directly from this page.',
@@ -53,7 +53,7 @@ export default function LegalPlaceholder({ type = 'privacy' }) {
           <div className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" aria-hidden="true" />
             <p>
-              This page is an intentional placeholder for the SmartNews frontend
+              This page is an intentional placeholder for the Auvyrix frontend
               phase.
             </p>
           </div>

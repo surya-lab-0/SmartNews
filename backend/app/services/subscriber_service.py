@@ -350,13 +350,13 @@ class SubscriberService:
                 "valid": True,
                 "already_unsubscribed": True,
                 "masked_email": _mask_email(subscriber.email),
-                "message": "This email address has already been unsubscribed from SmartNews.",
+                "message": "This email address has already been unsubscribed from Auvyrix.",
             }
         return {
             "valid": True,
             "already_unsubscribed": False,
             "masked_email": _mask_email(subscriber.email),
-            "message": "Please confirm that you want to unsubscribe from SmartNews emails.",
+            "message": "Please confirm that you want to unsubscribe from Auvyrix emails.",
         }
 
     def confirm_unsubscribe(self, db: Session, token: str) -> dict:
@@ -389,7 +389,7 @@ class SubscriberService:
         db.commit()
 
         return {
-            "message": "You have been unsubscribed and will no longer receive SmartNews newsletters.",
+            "message": "You have been unsubscribed and will no longer receive Auvyrix newsletters.",
             "masked_email": _mask_email(subscriber.email),
         }
 

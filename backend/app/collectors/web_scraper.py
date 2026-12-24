@@ -18,7 +18,7 @@ from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-USER_AGENT = "SmartNewsBot/1.0 (+https://smartnews.local/about; Editorial Enrichment)"
+USER_AGENT = "AuvyrixBot/1.0 (+https://auvyrix.local/about; Editorial Enrichment)"
 MAX_REDIRECT_HOPS = 5
 
 DEFAULT_APPROVED_DOMAINS: tuple[str, ...] = (

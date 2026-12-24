@@ -16,7 +16,7 @@ from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-USER_AGENT = "SmartNewsBot/1.0 (+https://smartnews.local/about; RSS Collector)"
+USER_AGENT = "AuvyrixBot/1.0 (+https://auvyrix.local/about; RSS Collector)"
 
 
 @dataclass(frozen=True)
@@ -28,7 +28,7 @@ class RSSFeedSource:
     language: str = "en"
 
 
-# Configurable RSS source registry covering all 9 SmartNews categories.
+# Configurable RSS source registry covering all 9 Auvyrix categories.
 DEFAULT_RSS_SOURCES: list[RSSFeedSource] = [
     RSSFeedSource(
         name="BBC Technology",

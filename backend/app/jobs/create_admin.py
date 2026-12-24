@@ -73,7 +73,7 @@ def create_admin_user(email: str, full_name: str, password: str) -> Subscriber:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Create or promote a SmartNews administrator account."
+        description="Create or promote an Auvyrix administrator account."
     )
     parser.add_argument("--email", required=True, help="Admin email address")
     parser.add_argument("--name", required=True, help="Admin full name")

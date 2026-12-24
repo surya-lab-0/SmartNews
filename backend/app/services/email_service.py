@@ -150,12 +150,12 @@ class EmailService:
         )
         text_body = (
             f"Hello {full_name},\n\n"
-            f"Confirm your SmartNews subscription by visiting:\n{verification_url}\n\n"
+            f"Confirm your Auvyrix subscription by visiting:\n{verification_url}\n\n"
             f"This link expires in {expire_hours} hours and can only be used once.\n"
         )
         return self.send_email(
             to_email=to_email,
-            subject="Verify your SmartNews email address",
+            subject="Verify your Auvyrix email address",
             html_body=html_body,
             text_body=text_body,
         )
@@ -244,7 +244,7 @@ class EmailService:
         )
 
         lines = [
-            f"SMARTNEWS | {frequency_label.upper()} EDITION",
+            f"AUVYRIX | {frequency_label.upper()} EDITION",
             "Your News, Thoughtfully Curated.",
             f"{greeting_text}, {subscriber_name}.",
             f"{newsletter_date} | {total_articles} curated {'story' if total_articles == 1 else 'stories'} | {category_count} {'category' if category_count == 1 else 'categories'}",
@@ -282,17 +282,17 @@ class EmailService:
         lines.extend(
             [
                 "---",
-                "SmartNews — Your interests. Your news. One thoughtful briefing.",
+                "Auvyrix — Your interests. Your news. One thoughtful briefing.",
                 f"Manage Preferences: {preferences_url}",
                 f"Unsubscribe: {unsubscribe_url}",
-                "© 2026 SmartNews. Stories link directly to original publishers.",
+                "© 2026 Auvyrix. Stories link directly to original publishers.",
             ]
         )
         text_body = "\n".join(lines)
 
         return self.send_email(
             to_email=to_email,
-            subject=f"SmartNews {heading} — {newsletter_date}",
+            subject=f"Auvyrix {heading} — {newsletter_date}",
             html_body=html_body,
             text_body=text_body,
         )

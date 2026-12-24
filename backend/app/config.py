@@ -13,7 +13,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "SmartNews API"
+    app_name: str = "Auvyrix API"
     app_env: str = "development"
     debug: bool = False
     api_v1_prefix: str = "/api/v1"
@@ -36,8 +36,8 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_username: str = ""
     smtp_password: str = ""
-    smtp_from_email: str = "noreply@smartnews.local"
-    smtp_from_name: str = "SmartNews"
+    smtp_from_email: str = "noreply@auvyrix.local"
+    smtp_from_name: str = "Auvyrix"
     smtp_use_tls: bool = True
     smtp_use_ssl: bool = False
     smtp_timeout_seconds: int = 15

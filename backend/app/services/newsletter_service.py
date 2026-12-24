@@ -931,7 +931,7 @@ class NewsletterService:
         unsubscribe_url = SubscriberService.build_unsubscribe_url(subscriber.id)
         preferences_url = f"{self.settings.frontend_url.rstrip('/')}/preferences"
         period_heading = PERIOD_HEADINGS.get(frequency, "Highlights of the Day")
-        subject = f"SmartNews {period_heading} — {newsletter_date}"
+        subject = f"Auvyrix {period_heading} — {newsletter_date}"
 
         if not sections:
             return {

@@ -393,9 +393,9 @@ def send_smtp_test_email(
         )
     result = email_service.send_email(
         to_email=admin.email,
-        subject="SmartNews SMTP Configuration Test",
-        html_body="<p>Your SmartNews SMTP configuration accepted this test message.</p>",
-        text_body="Your SmartNews SMTP configuration accepted this test message.",
+        subject="Auvyrix SMTP Configuration Test",
+        html_body="<p>Your Auvyrix SMTP configuration accepted this test message.</p>",
+        text_body="Your Auvyrix SMTP configuration accepted this test message.",
     )
     if not result.accepted:
         raise HTTPException(

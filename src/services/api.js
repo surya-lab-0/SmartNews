@@ -38,7 +38,7 @@ function extractApiErrorMessage(error) {
     return 'The server took too long to respond. Please check backend logs and try again.';
   }
   if (error?.code === 'ERR_NETWORK') {
-    return 'Unable to reach the SmartNews backend server. Please verify the API is running.';
+    return 'Unable to reach the Auvyrix backend server. Please verify the API is running.';
   }
   return 'Unable to complete the request right now. Please try again.';
 }

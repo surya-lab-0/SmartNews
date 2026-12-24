@@ -79,7 +79,7 @@ describe('Homepage, Navigation, Responsive UI & Routing', () => {
     expect(screen.queryByText('Choose Your Interests')).not.toBeInTheDocument();
 
     // Interactive hero edition tabs switch briefing preview content
-    expect(screen.getByText('SmartNews Morning Briefing')).toBeInTheDocument();
+    expect(screen.getByText('Auvyrix Morning Briefing')).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('tab', { name: 'AI & Tech' }));
     expect(screen.getByText('AI & Engineering Digest')).toBeInTheDocument();
 
@@ -118,12 +118,12 @@ describe('Homepage, Navigation, Responsive UI & Routing', () => {
 
     await user.click(within(nav).getByRole('link', { name: 'Sign In' }));
     expect(
-      screen.getByRole('heading', { name: /Sign In to SmartNews/i })
+      screen.getByRole('heading', { name: /Sign In to Auvyrix/i })
     ).toBeInTheDocument();
 
     await user.click(within(nav).getByRole('link', { name: 'Subscribe' }));
     expect(
-      screen.getByRole('heading', { name: /Start Your SmartNews Subscription/i })
+      screen.getByRole('heading', { name: /Start Your Auvyrix Subscription/i })
     ).toBeInTheDocument();
   });
 

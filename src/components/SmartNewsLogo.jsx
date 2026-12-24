@@ -51,7 +51,7 @@ export default function SmartNewsLogo({ size = 'md', className = '' }) {
       <span
         className={`font-serif ${textSize} leading-none font-bold tracking-tight text-[#132238]`}
       >
-        Smart<span className="text-blue-700">News</span>
+        Auvy<span className="text-blue-700">rix</span>
       </span>
     </span>
   );

@@ -283,7 +283,7 @@ export default function Home() {
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-widest text-blue-700">
-              Why SmartNews
+              Why Auvyrix
             </p>
             <h2
               id="benefits-heading"

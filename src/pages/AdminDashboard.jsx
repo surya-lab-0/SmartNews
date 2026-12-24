@@ -238,7 +238,7 @@ export default function AdminDashboard() {
         <PageHeader
           eyebrow="Restricted Area"
           title="Administrator Access Required"
-          description="Only authenticated SmartNews administrators may access collection controls and system metrics."
+          description="Only authenticated Auvyrix administrators may access collection controls and system metrics."
         />
         <div className="mx-auto max-w-lg px-4 py-12">
           <div className="rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-xs">
@@ -277,7 +277,7 @@ export default function AdminDashboard() {
     <div>
       <PageHeader
         eyebrow="Operations Console"
-        title="SmartNews Admin Dashboard"
+        title="Auvyrix Admin Dashboard"
         description="Monitor RSS collection runs, subscriber counts, category distribution, and newsletter delivery logs."
       >
         <div className="flex flex-wrap items-center gap-3">
@@ -913,7 +913,7 @@ export default function AdminDashboard() {
               { id: 'newsletter', label: 'Newsletter Logs' },
               { id: 'email', label: 'Email Delivery Logs' },
               { id: 'subscribers', label: 'Subscribers' },
-              { id: 'database', label: 'Raw Database (smartnews.db)' },
+              { id: 'database', label: 'Raw Database' },
             ].map((tab) => (
               <button
                 key={tab.id}

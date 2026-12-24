@@ -145,7 +145,7 @@ def test_redesigned_newsletter_html_and_plain_text_scenarios(db_session):
     assert "/unsubscribe?token=" in html_part
 
     # Plain-text version parity
-    assert "SMARTNEWS | DAILY EDITION" in text_part
+    assert "AUVYRIX | DAILY EDITION" in text_part
     assert "Good morning, Aarav Sharma." in text_part
     assert "THE STORIES WORTH YOUR ATTENTION" in text_part
     assert "[BREAKING]" in text_part

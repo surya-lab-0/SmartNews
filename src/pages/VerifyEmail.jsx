@@ -62,7 +62,7 @@ export default function VerifyEmail() {
       <PageHeader
         eyebrow="Account Verification"
         title="Verify Your Email Address"
-        description="Confirming your SmartNews email activation token."
+        description="Confirming your Auvyrix email activation token."
       />
 
       <div className="mx-auto max-w-lg px-4 py-12 sm:px-6">
@@ -89,7 +89,7 @@ export default function VerifyEmail() {
                   to="/sign-in"
                   className="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-800"
                 >
-                  Sign In to SmartNews
+                  Sign In to Auvyrix
                 </Link>
                 <Link
                   to="/"

@@ -237,7 +237,7 @@ export default function Preferences() {
       setDraftFrequency(nextSaved.frequency);
       setPreferredTime(nextSaved.preferredDeliveryTime);
       setTimezone(nextSaved.timezone);
-      setSuccessMessage('Your SmartNews preferences have been saved.');
+      setSuccessMessage('Your Auvyrix preferences have been saved.');
       refreshUser();
     } catch (err) {
       setErrorMessage(
@@ -277,7 +277,7 @@ export default function Preferences() {
               Sign In to Manage Preferences
             </h2>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">
-              Please sign in with your verified SmartNews account to view and
+              Please sign in with your verified Auvyrix account to view and
               update your news categories and delivery schedule.
             </p>
             <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">

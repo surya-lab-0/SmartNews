@@ -52,7 +52,7 @@ def register_subscriber(
         else "Registration saved. SMTP is not currently configured on this server to send the verification email."
     )
     return RegisterResponse(
-        message="Registration received. Please verify your email address to activate your SmartNews subscription.",
+        message="Registration received. Please verify your email address to activate your Auvyrix subscription.",
         subscriber_id=subscriber.id,
         email=subscriber.email,
         full_name=subscriber.full_name,

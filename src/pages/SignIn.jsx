@@ -130,8 +130,8 @@ export default function SignIn() {
     <div>
       <PageHeader
         eyebrow="Subscriber Access"
-        title="Sign In to SmartNews"
-        description="Sign in with your verified SmartNews account to manage your categories and newsletter schedule."
+        title="Sign In to Auvyrix"
+        description="Sign in with your verified Auvyrix account to manage your categories and newsletter schedule."
       />
 
       <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
@@ -240,7 +240,7 @@ export default function SignIn() {
                 role="status"
                 className="rounded-lg border border-stone-200 bg-stone-50 p-3 text-xs leading-relaxed text-slate-600"
               >
-                If you cannot access your password, please contact your SmartNews
+                If you cannot access your password, please contact your Auvyrix
                 administrator or re-register if your account is not yet verified.
               </div>
             )}
@@ -262,7 +262,7 @@ export default function SignIn() {
           </form>
 
           <p className="mt-6 border-t border-stone-200 pt-5 text-center text-sm text-slate-600">
-            New to SmartNews?{' '}
+            New to Auvyrix?{' '}
             <Link
               to="/subscribe"
               className="font-semibold text-blue-700 hover:text-blue-900 hover:underline"

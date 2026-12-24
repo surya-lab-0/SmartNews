@@ -7,20 +7,20 @@ export default function About() {
   return (
     <div>
       <PageHeader
-        eyebrow="About SmartNews"
+        eyebrow="About Auvyrix"
         title="Thoughtful News Curation, Built Around Your Interests"
-        description="SmartNews is designed to replace noisy feeds with calm, structured newsletters tailored to the topics and schedule you choose."
+        description="Auvyrix is designed to replace noisy feeds with calm, structured newsletters tailored to the topics and schedule you choose."
       />
 
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
         <section
-          aria-labelledby="what-is-smartnews"
+          aria-labelledby="what-is-auvyrix"
           className="grid grid-cols-1 gap-8 lg:grid-cols-3"
         >
           <FeatureCard
             icon={Info}
-            title="What SmartNews Is"
-            description="SmartNews is a personalized news subscription platform where readers choose their areas of interest, pick a delivery cadence, and receive focused briefings."
+            title="What Auvyrix Is"
+            description="Auvyrix is a personalized news subscription platform where readers choose their areas of interest, pick a delivery cadence, and receive focused briefings."
           />
           <FeatureCard
             icon={CheckSquare}

@@ -1,6 +1,6 @@
-# SmartNews — Full-Stack Personalized News Subscription Platform
+# Auvyrix — Full-Stack Personalized News Subscription Platform
 
-SmartNews is a full-stack editorial news subscription application combining a responsive React + Vite + Tailwind CSS frontend with a Python FastAPI + SQLAlchemy + SQLite backend, RSS & web scraping news collection pipeline, Argon2id session authentication, and SMTP newsletter distribution.
+Auvyrix is a full-stack editorial news subscription application combining a responsive React + Vite + Tailwind CSS frontend with a Python FastAPI + SQLAlchemy + SQLite backend, RSS & web scraping news collection pipeline, Argon2id session authentication, and SMTP newsletter distribution.
 
 ---
 
@@ -70,7 +70,7 @@ VITE_API_BASE_URL=http://localhost:8000/api/v1
 
 ## 3. Database Setup & Migrations
 
-SmartNews uses **SQLite** with SQLAlchemy ORM and Alembic migrations (with WAL mode and foreign key enforcement enabled on every connection).
+Auvyrix uses **SQLite** with SQLAlchemy ORM and Alembic migrations (with WAL mode and foreign key enforcement enabled on every connection).
 
 Run migrations from `backend/`:
 
@@ -83,7 +83,7 @@ alembic upgrade head
 Create an administrator account securely via CLI (public admin registration is disabled):
 
 ```bash
-python -m app.jobs.create_admin --email admin@example.com --name "SmartNews Admin"
+python -m app.jobs.create_admin --email admin@example.com --name "Auvyrix Admin"
 ```
 
 ---
@@ -156,14 +156,14 @@ SMTP_PORT=587
 SMTP_USERNAME=your-address@gmail.com
 SMTP_PASSWORD=your-16-char-app-password
 SMTP_FROM_EMAIL=your-address@gmail.com
-SMTP_FROM_NAME=SmartNews
+SMTP_FROM_NAME=Auvyrix
 SMTP_USE_TLS=true
 SMTP_USE_SSL=false
 ```
 
 Notes:
 - Free Gmail accounts enforce daily sending limits.
-- SmartNews logs SMTP acceptance (`smtp_accepted`) vs errors (`failed`) and performs bounded retries, without claiming guaranteed recipient inbox placement.
+- Auvyrix logs SMTP acceptance (`smtp_accepted`) vs errors (`failed`) and performs bounded retries, without claiming guaranteed recipient inbox placement.
 
 ---
 
@@ -197,7 +197,7 @@ npm run build
 
 ## 8. Deploying on Render (Automated Daily Scheduling + Persistent SQLite)
 
-SmartNews includes a ready-to-deploy [`render.yaml`](./render.yaml) Blueprint and multi-stage [`Dockerfile`](./Dockerfile) that packages the built React SPA and FastAPI + APScheduler backend together on a single HTTPS origin (`SameSite=lax` cookies, email verification links, and unsubscribe links work cleanly on desktop and mobile).
+Auvyrix includes a ready-to-deploy [`render.yaml`](./render.yaml) Blueprint and multi-stage [`Dockerfile`](./Dockerfile) that packages the built React SPA and FastAPI + APScheduler backend together on a single HTTPS origin (`SameSite=lax` cookies, email verification links, and unsubscribe links work cleanly on desktop and mobile).
 
 ### Why Single-Service + Persistent Disk on Render
 - A **Render Persistent Disk** can attach to only **one** service at a time. Running FastAPI with `--workers 1` and `ENABLE_EMBEDDED_SCHEDULER=true` inside the same container lets the web app and APScheduler share `/var/data/smartnews.db` safely without locking conflicts or losing records across restarts.
@@ -214,7 +214,7 @@ SmartNews includes a ready-to-deploy [`render.yaml`](./render.yaml) Blueprint an
    - `SMTP_FROM_EMAIL`: your Gmail address
 4. Open Render -> **Shell** once after the first deploy to create your admin user:
    ```bash
-   python -m app.jobs.create_admin --email your-admin@gmail.com --name "SmartNews Admin"
+   python -m app.jobs.create_admin --email your-admin@gmail.com --name "Auvyrix Admin"
    ```
 5. Verify `/api/v1/health` returns `{"status":"ok","database":"connected"}` and sign in at `/sign-in` -> `/admin`.
 

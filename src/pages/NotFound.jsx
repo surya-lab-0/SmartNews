@@ -24,7 +24,7 @@ export default function NotFound() {
 
       <p className="mt-3 max-w-md text-base leading-relaxed text-slate-600">
         The page you requested does not exist or may have moved. Return to the
-        homepage or start building your personalized SmartNews subscription.
+        homepage or start building your personalized Auvyrix subscription.
       </p>
 
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">

@@ -29,7 +29,7 @@ export default function ConfirmationScreen({
 
         <p className="mt-2 text-base text-slate-600">
           Thank you, <span className="font-semibold text-slate-900">{subscription.fullName}</span>.
-          Your SmartNews account has been registered.
+          Your Auvyrix account has been registered.
         </p>
       </div>
 

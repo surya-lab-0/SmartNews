@@ -4,10 +4,10 @@ import { Link } from 'react-router-dom';
 export default function CTASection({
   eyebrow = 'Ready to Personalize Your Inbox?',
   title = 'Build your custom news digest today.',
-  description = 'Select the topics you care about, choose your preferred schedule, and start your personalized SmartNews subscription.',
+  description = 'Select the topics you care about, choose your preferred schedule, and start your personalized Auvyrix subscription.',
   primaryLabel = 'Start Your Subscription',
   primaryTo = '/subscribe',
-  secondaryLabel = 'About SmartNews',
+  secondaryLabel = 'About Auvyrix',
   secondaryTo = '/about',
 }) {
   return (

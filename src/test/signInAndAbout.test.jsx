@@ -75,7 +75,7 @@ describe('Sign-In Page, About Page, Admin Access, and ErrorBoundary', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText('What SmartNews Is')).toBeInTheDocument();
+    expect(screen.getByText('What Auvyrix Is')).toBeInTheDocument();
     expect(screen.getByText('Why Personalized News Matters')).toBeInTheDocument();
     expect(screen.getByText('How Readers Benefit')).toBeInTheDocument();
     expect(screen.queryByText('System Architecture')).not.toBeInTheDocument();
