@@ -77,6 +77,14 @@ class Settings(BaseSettings):
     allow_undated_articles_in_newsletter: bool = False
     cross_frequency_repeat_policy: str = "no_repeat"
 
+    # Two-day article retention and safe cleanup
+    article_retention_hours: int = 48
+    article_cleanup_enabled: bool = True
+    article_cleanup_dry_run: bool = True
+    article_cleanup_hour: int = 7
+    article_cleanup_minute: int = 30
+    article_cleanup_batch_size: int = 100
+
     # Deduplication thresholds
     dedup_title_similarity_threshold: float = 0.72
     dedup_content_similarity_threshold: float = 0.65

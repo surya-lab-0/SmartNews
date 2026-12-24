@@ -24,8 +24,8 @@ class EmailDeliveryLog(Base):
     subscriber_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("subscribers.id", ondelete="CASCADE"), nullable=False
     )
-    article_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("articles.id", ondelete="CASCADE"), nullable=False
+    article_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("articles.id", ondelete="SET NULL"), nullable=True
     )
     newsletter_log_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("newsletter_logs.id", ondelete="SET NULL"), nullable=True
@@ -39,7 +39,7 @@ class EmailDeliveryLog(Base):
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     subscriber: Mapped["Subscriber"] = relationship(back_populates="email_delivery_logs")
-    article: Mapped["Article"] = relationship(back_populates="delivery_logs")
+    article: Mapped["Article | None"] = relationship(back_populates="delivery_logs")
 
 
 class NewsletterLog(Base):
@@ -128,7 +128,7 @@ class ExtractionAttemptLog(Base):
         Integer, ForeignKey("collection_logs.id", ondelete="CASCADE"), nullable=True
     )
     article_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("articles.id", ondelete="CASCADE"), nullable=True
+        Integer, ForeignKey("articles.id", ondelete="SET NULL"), nullable=True
     )
     article_url: Mapped[str] = mapped_column(String(2048), nullable=False)
     strategy: Mapped[str] = mapped_column(String(32), nullable=False)
@@ -155,7 +155,7 @@ class NewsletterSelectionLog(Base):
         Integer, ForeignKey("subscribers.id", ondelete="CASCADE"), nullable=True
     )
     article_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("articles.id", ondelete="CASCADE"), nullable=True
+        Integer, ForeignKey("articles.id", ondelete="SET NULL"), nullable=True
     )
     decision: Mapped[str] = mapped_column(String(24), nullable=False)
     reason: Mapped[str] = mapped_column(String(255), nullable=False)

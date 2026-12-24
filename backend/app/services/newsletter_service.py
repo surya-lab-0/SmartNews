@@ -1,6 +1,8 @@
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 import logging
+import threading
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session, joinedload
@@ -24,6 +26,26 @@ from app.services.quality_validator import evaluate_article_quality
 from app.services.subscriber_service import SubscriberService
 
 logger = logging.getLogger(__name__)
+
+_ACTIVE_GENERATION_LOCK = threading.Lock()
+_ACTIVE_GENERATION_COUNT = 0
+
+
+def is_newsletter_generation_active() -> bool:
+    with _ACTIVE_GENERATION_LOCK:
+        return _ACTIVE_GENERATION_COUNT > 0
+
+
+@contextmanager
+def _track_active_generation():
+    global _ACTIVE_GENERATION_COUNT
+    with _ACTIVE_GENERATION_LOCK:
+        _ACTIVE_GENERATION_COUNT += 1
+    try:
+        yield
+    finally:
+        with _ACTIVE_GENERATION_LOCK:
+            _ACTIVE_GENERATION_COUNT = max(0, _ACTIVE_GENERATION_COUNT - 1)
 
 IMPORTANCE_RANK = {
     "CRITICAL": 4,
@@ -534,6 +556,7 @@ class NewsletterService:
                 db.query(EmailDeliveryLog.article_id, EmailDeliveryLog.sent_at)
                 .filter(
                     EmailDeliveryLog.subscriber_id == subscriber.id,
+                    EmailDeliveryLog.article_id.is_not(None),
                     EmailDeliveryLog.delivery_status == "smtp_accepted",
                 )
                 .all()
@@ -1267,33 +1290,34 @@ class NewsletterService:
         if not subscribers:
             return report
 
-        precomputed_pool = self.build_global_news_pool(
-            db,
-            since_utc=period_start,
-            until_utc=period_end,
-            now_utc=now_utc,
-        )
-
-        for subscriber in subscribers:
-            report.subscribers_targeted += 1
-            outcome = self.send_to_subscriber(
+        with _track_active_generation():
+            precomputed_pool = self.build_global_news_pool(
                 db,
-                subscriber,
-                frequency=frequency,
-                period_start=period_start,
-                period_end=period_end,
-                is_recovered_run=is_recovered_run,
+                since_utc=period_start,
+                until_utc=period_end,
                 now_utc=now_utc,
-                precomputed_pool=precomputed_pool,
             )
-            if outcome == "smtp_accepted":
-                report.newsletters_sent += 1
-            elif outcome == "skipped_empty":
-                report.newsletters_skipped_empty += 1
-            elif outcome == "skipped_duplicate":
-                report.newsletters_skipped_duplicate += 1
-            else:
-                report.newsletters_failed += 1
+
+            for subscriber in subscribers:
+                report.subscribers_targeted += 1
+                outcome = self.send_to_subscriber(
+                    db,
+                    subscriber,
+                    frequency=frequency,
+                    period_start=period_start,
+                    period_end=period_end,
+                    is_recovered_run=is_recovered_run,
+                    now_utc=now_utc,
+                    precomputed_pool=precomputed_pool,
+                )
+                if outcome == "smtp_accepted":
+                    report.newsletters_sent += 1
+                elif outcome == "skipped_empty":
+                    report.newsletters_skipped_empty += 1
+                elif outcome == "skipped_duplicate":
+                    report.newsletters_skipped_duplicate += 1
+                else:
+                    report.newsletters_failed += 1
 
         logger.info(
             "Newsletter run (%s): targeted=%d sent=%d skipped_empty=%d skipped_dup=%d failed=%d",

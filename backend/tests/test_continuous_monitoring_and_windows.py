@@ -535,6 +535,7 @@ def test_background_scheduler_and_cron_endpoint_security(client):
         "daily_newsletter_dispatch",
         "weekly_newsletter_dispatch",
         "monthly_newsletter_dispatch",
+        "daily_article_retention_cleanup",
     }
 
     # Disabled when CRON_SECRET is unset

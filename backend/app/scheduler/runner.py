@@ -14,6 +14,7 @@ from app.jobs.collect_news import run_collection_job
 from app.jobs.send_newsletter import run_newsletter_job
 from app.models.logs import CollectionLog, NewsletterLog
 from app.models.subscriber import Subscriber, SubscriberDeliverySetting
+from app.services.article_retention import ArticleCleanupReport, ArticleRetentionService
 from app.services.newsletter_service import NewsletterService, compute_delivery_period
 
 logging.basicConfig(
@@ -21,6 +22,19 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+
+def run_article_cleanup_job() -> ArticleCleanupReport | None:
+    """Execute scheduled two-day article retention cleanup respecting DRY_RUN & enabled flags."""
+    settings = get_settings()
+    if not settings.article_cleanup_enabled:
+        logger.info("Article retention cleanup skipped (ARTICLE_CLEANUP_ENABLED=false).")
+        return None
+    db = SessionLocal()
+    try:
+        return ArticleRetentionService().run_cleanup(db)
+    finally:
+        db.close()
 
 
 def _register_jobs(scheduler, settings, tz: ZoneInfo) -> None:
@@ -99,6 +113,20 @@ def _register_jobs(scheduler, settings, tz: ZoneInfo) -> None:
         max_instances=1,
         coalesce=True,
         misfire_grace_time=172800,
+    )
+
+    scheduler.add_job(
+        run_article_cleanup_job,
+        trigger=CronTrigger(
+            hour=settings.article_cleanup_hour,
+            minute=settings.article_cleanup_minute,
+            timezone=tz,
+        ),
+        id="daily_article_retention_cleanup",
+        name=f"Daily Two-Day Article Retention Cleanup ({settings.article_cleanup_hour:02d}:{settings.article_cleanup_minute:02d} IST)",
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=43200,
     )
 
 
@@ -247,6 +275,8 @@ def run_startup_catchup_if_stale() -> None:
         run_collection_job(enrich_via_scraper=True)
 
     recover_missed_newsletter_runs()
+    if settings.article_cleanup_enabled:
+        run_article_cleanup_job()
 
 
 if __name__ == "__main__":

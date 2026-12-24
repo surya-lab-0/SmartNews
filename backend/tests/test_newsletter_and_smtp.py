@@ -209,7 +209,10 @@ def test_scheduler_configures_expected_ist_jobs():
         "daily_newsletter_dispatch",
         "weekly_newsletter_dispatch",
         "monthly_newsletter_dispatch",
+        "daily_article_retention_cleanup",
     }
     assert jobs["daily_news_collection"].max_instances == 1
     assert jobs["periodic_news_refresh"].max_instances == 1
     assert jobs["daily_newsletter_dispatch"].coalesce is True
+    assert jobs["daily_article_retention_cleanup"].max_instances == 1
+    assert jobs["daily_article_retention_cleanup"].coalesce is True

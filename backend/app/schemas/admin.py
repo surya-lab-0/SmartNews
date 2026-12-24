@@ -125,7 +125,7 @@ class EmailLogResponse(BaseModel):
     id: int
     subscriber_id: int
     subscriber_email: str
-    article_id: int
+    article_id: int | None = None
     article_title: str
     sent_at: datetime
     delivery_status: str

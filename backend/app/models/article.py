@@ -111,7 +111,7 @@ class Article(Base):
         back_populates="article", cascade="all, delete-orphan"
     )
     delivery_logs: Mapped[list["EmailDeliveryLog"]] = relationship(
-        back_populates="article", cascade="all, delete-orphan"
+        back_populates="article", passive_deletes=True
     )
 
 

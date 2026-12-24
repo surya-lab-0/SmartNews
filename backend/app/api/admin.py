@@ -332,7 +332,7 @@ def get_admin_email_logs(
             subscriber_id=item.subscriber_id,
             subscriber_email=item.subscriber.email if item.subscriber else "",
             article_id=item.article_id,
-            article_title=item.article.title if item.article else "",
+            article_title=item.article.title if item.article else "Archived Article (Cleaned Up)",
             sent_at=item.sent_at,
             delivery_status=item.delivery_status,
             error_message=item.error_message,
