@@ -103,7 +103,7 @@ export default function Home() {
       <section
         id="categories"
         aria-labelledby="featured-categories-heading"
-        className="scroll-mt-20 bg-[#FAF8F5] py-16 sm:py-20"
+        className="scroll-mt-20 bg-[#FAF8F5] py-10 sm:py-20"
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
@@ -112,17 +112,17 @@ export default function Home() {
             </p>
             <h2
               id="featured-categories-heading"
-              className="mt-2 font-serif text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl"
+              className="mt-1.5 font-serif text-2xl font-semibold tracking-tight text-slate-900 sm:mt-2 sm:text-4xl"
             >
               Coverage across nine essential beats
             </h2>
-            <p className="mt-3 text-base leading-relaxed text-slate-600">
+            <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:mt-3 sm:text-base">
               Combine the topics that shape your work and curiosity. Click any
               category to start building your personalized subscription.
             </p>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 grid grid-cols-2 gap-2.5 sm:mt-10 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             {NEWS_CATEGORIES.map((category) => (
               <CategoryCard key={category.id} category={category} />
             ))}
@@ -133,7 +133,7 @@ export default function Home() {
       {/* Latest News Highlights (Day / Week / Month) */}
       <section
         aria-labelledby="latest-highlights-heading"
-        className="border-t border-stone-200 bg-white py-16 sm:py-20"
+        className="border-t border-stone-200 bg-white py-10 sm:py-20"
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -164,7 +164,7 @@ export default function Home() {
                       role="tab"
                       aria-selected={selected}
                       onClick={() => setHighlightPeriod(period.id)}
-                      className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      className={`inline-flex min-h-[44px] items-center rounded-md px-3.5 py-2 text-xs font-semibold transition-colors sm:min-h-0 sm:px-3 sm:py-1.5 ${
                         selected
                           ? 'bg-blue-700 text-white shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
@@ -178,7 +178,7 @@ export default function Home() {
 
               <Link
                 to="/news"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-50"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-50 sm:min-h-0"
               >
                 <span>All Latest News</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -259,7 +259,7 @@ export default function Home() {
                         href={article.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex shrink-0 items-center gap-1 font-semibold text-blue-700 no-underline transition-colors hover:text-blue-900"
+                        className="-mr-2 inline-flex min-h-[44px] shrink-0 items-center gap-1 px-2 font-semibold text-blue-700 no-underline transition-colors hover:text-blue-900 sm:min-h-0 sm:px-0 sm:mr-0"
                       >
                         <span>Read</span>
                         <ExternalLink
@@ -279,7 +279,7 @@ export default function Home() {
       {/* Benefits Section */}
       <section
         aria-labelledby="benefits-heading"
-        className="border-t border-stone-200 bg-[#F4F1EA] py-16 sm:py-20"
+        className="border-t border-stone-200 bg-[#F4F1EA] py-10 sm:py-20"
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
@@ -288,17 +288,17 @@ export default function Home() {
             </p>
             <h2
               id="benefits-heading"
-              className="mt-2 font-serif text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl"
+              className="mt-1.5 font-serif text-2xl font-semibold tracking-tight text-slate-900 sm:mt-2 sm:text-4xl"
             >
               Designed for clarity, relevance, and focus
             </h2>
-            <p className="mt-3 text-base leading-relaxed text-slate-600">
+            <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:mt-3 sm:text-base">
               Skip crowded social feeds and fragmented bookmarks with a clean
               newsletter experience built around your priorities.
             </p>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:mt-10 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             {BENEFITS.map((benefit) => (
               <FeatureCard
                 key={benefit.title}

@@ -7,9 +7,6 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database.session import get_db
-from app.scheduler.runner import recover_missed_newsletter_runs
-from app.services.news_pipeline import NewsCollectionPipeline
-from app.services.newsletter_service import NewsletterService
 
 router = APIRouter(prefix="/cron", tags=["Scheduler Cron"])
 
@@ -44,6 +41,8 @@ def _verify_cron_secret(
 
 def _execute_cron_action(action: CronAction, db: Session) -> dict:
     if action == "collect":
+        from app.services.news_pipeline import NewsCollectionPipeline
+
         res = NewsCollectionPipeline(max_scrapes_per_run=10).run(
             db, enrich_via_scraper=True
         )
@@ -56,6 +55,10 @@ def _execute_cron_action(action: CronAction, db: Session) -> dict:
         }
 
     if action == "daily_all":
+        from app.scheduler.runner import recover_missed_newsletter_runs
+        from app.services.news_pipeline import NewsCollectionPipeline
+        from app.services.newsletter_service import NewsletterService
+
         col = NewsCollectionPipeline(max_scrapes_per_run=10).run(
             db, enrich_via_scraper=True
         )
@@ -71,6 +74,8 @@ def _execute_cron_action(action: CronAction, db: Session) -> dict:
         }
 
     if action in ("daily", "weekly", "monthly"):
+        from app.services.newsletter_service import NewsletterService
+
         rep = NewsletterService().run_for_frequency(db, frequency=action)
         return {
             "action": action,
@@ -82,6 +87,8 @@ def _execute_cron_action(action: CronAction, db: Session) -> dict:
             "newsletters_skipped_duplicate": rep.newsletters_skipped_duplicate,
             "newsletters_failed": rep.newsletters_failed,
         }
+
+    from app.scheduler.runner import recover_missed_newsletter_runs
 
     recovered = recover_missed_newsletter_runs(db=db)
     return {

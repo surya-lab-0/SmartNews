@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /preferences
+Disallow: /verify-email
+Disallow: /unsubscribe
+Disallow: /reset-password
+Disallow: /api/
+
+Sitemap: https://auvyrix.vercel.app/sitemap.xml

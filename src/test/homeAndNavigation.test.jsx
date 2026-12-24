@@ -95,7 +95,7 @@ describe('Homepage, Navigation, Responsive UI & Routing', () => {
     expect(screen.getByText('Original article links')).toBeInTheDocument();
 
     const categoryGrid = categoriesSection.querySelector('.grid');
-    expect(categoryGrid).toHaveClass('grid-cols-1', 'sm:grid-cols-2', 'lg:grid-cols-3');
+    expect(categoryGrid).toHaveClass('grid-cols-2', 'sm:grid-cols-2', 'lg:grid-cols-3');
 
     const footer = screen.getByRole('contentinfo');
     expect(within(footer).getByRole('link', { name: 'Privacy Policy' })).toBeInTheDocument();
@@ -112,19 +112,19 @@ describe('Homepage, Navigation, Responsive UI & Routing', () => {
 
     await user.click(within(nav).getByRole('link', { name: 'About' }));
     expect(
-      screen.getByRole('heading', {
+      await screen.findByRole('heading', {
         name: /Thoughtful News Curation, Built Around Your Interests/i,
       })
     ).toBeInTheDocument();
 
     await user.click(within(nav).getByRole('link', { name: 'Sign In' }));
     expect(
-      screen.getByRole('heading', { name: /Sign In to Auvyrix/i })
+      await screen.findByRole('heading', { name: /Sign In to Auvyrix/i })
     ).toBeInTheDocument();
 
     await user.click(within(nav).getByRole('link', { name: 'Subscribe' }));
     expect(
-      screen.getByRole('heading', { name: /Start Your Auvyrix Subscription/i })
+      await screen.findByRole('heading', { name: /Start Your Auvyrix Subscription/i })
     ).toBeInTheDocument();
   });
 
@@ -146,7 +146,7 @@ describe('Homepage, Navigation, Responsive UI & Routing', () => {
     await user.click(within(mobileMenu).getByRole('link', { name: 'About' }));
     expect(document.getElementById('mobile-navigation')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('heading', {
+      await screen.findByRole('heading', {
         name: /Thoughtful News Curation, Built Around Your Interests/i,
       })
     ).toBeInTheDocument();
@@ -159,10 +159,10 @@ describe('Homepage, Navigation, Responsive UI & Routing', () => {
     expect(document.getElementById('mobile-navigation')).not.toBeInTheDocument();
   });
 
-  it('renders custom 404 page for unknown routes', () => {
+  it('renders custom 404 page for unknown routes', async () => {
     renderWithRoute(['/some-unknown-page']);
 
-    expect(screen.getByText(/404 — Page Not Found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/404 — Page Not Found/i)).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: /We couldn’t find that edition/i })
     ).toBeInTheDocument();

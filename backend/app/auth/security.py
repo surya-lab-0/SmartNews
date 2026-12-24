@@ -4,21 +4,29 @@ import hmac
 import re
 import secrets
 
-from argon2 import PasswordHasher
-from argon2.exceptions import InvalidHashError, VerifyMismatchError
-
 from app.config import get_settings
 
-_password_hasher = PasswordHasher()
+_password_hasher = None
+
+
+def _get_password_hasher():
+    global _password_hasher
+    if _password_hasher is None:
+        from argon2 import PasswordHasher
+
+        _password_hasher = PasswordHasher()
+    return _password_hasher
 
 
 def hash_password(password: str) -> str:
-    return _password_hasher.hash(password)
+    return _get_password_hasher().hash(password)
 
 
 def verify_password(password: str, password_hash: str) -> bool:
+    from argon2.exceptions import InvalidHashError, VerifyMismatchError
+
     try:
-        return _password_hasher.verify(password_hash, password)
+        return _get_password_hasher().verify(password_hash, password)
     except (VerifyMismatchError, InvalidHashError):
         return False
 

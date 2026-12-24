@@ -31,12 +31,12 @@ export default function Footer() {
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-900">
               Navigation
             </h2>
-            <ul className="mt-3 space-y-2.5 text-sm">
+            <ul className="mt-2 space-y-0.5 text-sm sm:mt-3 sm:space-y-2.5">
               <li>
                 <Link
                   to="/"
                   onClick={(e) => handleLinkClick(e, '/')}
-                  className="transition-colors hover:text-blue-700"
+                  className="inline-flex min-h-[44px] items-center transition-colors hover:text-blue-700 sm:min-h-0"
                 >
                   Home
                 </Link>
@@ -45,7 +45,7 @@ export default function Footer() {
                 <Link
                   to="/#categories"
                   onClick={(e) => handleLinkClick(e, '/#categories')}
-                  className="transition-colors hover:text-blue-700"
+                  className="inline-flex min-h-[44px] items-center transition-colors hover:text-blue-700 sm:min-h-0"
                 >
                   Explore Categories
                 </Link>
@@ -54,7 +54,7 @@ export default function Footer() {
                 <Link
                   to="/news"
                   onClick={(e) => handleLinkClick(e, '/news')}
-                  className="transition-colors hover:text-blue-700"
+                  className="inline-flex min-h-[44px] items-center transition-colors hover:text-blue-700 sm:min-h-0"
                 >
                   Latest News
                 </Link>
@@ -63,7 +63,7 @@ export default function Footer() {
                 <Link
                   to="/subscribe"
                   onClick={(e) => handleLinkClick(e, '/subscribe')}
-                  className="transition-colors hover:text-blue-700"
+                  className="inline-flex min-h-[44px] items-center transition-colors hover:text-blue-700 sm:min-h-0"
                 >
                   Subscribe
                 </Link>
@@ -72,7 +72,7 @@ export default function Footer() {
                 <Link
                   to="/preferences"
                   onClick={(e) => handleLinkClick(e, '/preferences')}
-                  className="transition-colors hover:text-blue-700"
+                  className="inline-flex min-h-[44px] items-center transition-colors hover:text-blue-700 sm:min-h-0"
                 >
                   Manage Preferences
                 </Link>
@@ -81,7 +81,7 @@ export default function Footer() {
                 <Link
                   to="/sign-in"
                   onClick={(e) => handleLinkClick(e, '/sign-in')}
-                  className="transition-colors hover:text-blue-700"
+                  className="inline-flex min-h-[44px] items-center transition-colors hover:text-blue-700 sm:min-h-0"
                 >
                   Sign In
                 </Link>
@@ -93,12 +93,12 @@ export default function Footer() {
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-900">
               Platform &amp; Policies
             </h2>
-            <ul className="mt-3 space-y-2.5 text-sm">
+            <ul className="mt-2 space-y-0.5 text-sm sm:mt-3 sm:space-y-2.5">
               <li>
                 <Link
                   to="/about"
                   onClick={(e) => handleLinkClick(e, '/about')}
-                  className="transition-colors hover:text-blue-700"
+                  className="inline-flex min-h-[44px] items-center transition-colors hover:text-blue-700 sm:min-h-0"
                 >
                   About Auvyrix
                 </Link>
@@ -107,7 +107,7 @@ export default function Footer() {
                 <Link
                   to="/privacy"
                   onClick={(e) => handleLinkClick(e, '/privacy')}
-                  className="transition-colors hover:text-blue-700"
+                  className="inline-flex min-h-[44px] items-center transition-colors hover:text-blue-700 sm:min-h-0"
                 >
                   Privacy Policy
                 </Link>
@@ -116,7 +116,7 @@ export default function Footer() {
                 <Link
                   to="/terms"
                   onClick={(e) => handleLinkClick(e, '/terms')}
-                  className="transition-colors hover:text-blue-700"
+                  className="inline-flex min-h-[44px] items-center transition-colors hover:text-blue-700 sm:min-h-0"
                 >
                   Terms &amp; Conditions
                 </Link>
@@ -125,7 +125,7 @@ export default function Footer() {
                 <Link
                   to="/contact"
                   onClick={(e) => handleLinkClick(e, '/contact')}
-                  className="transition-colors hover:text-blue-700"
+                  className="inline-flex min-h-[44px] items-center transition-colors hover:text-blue-700 sm:min-h-0"
                 >
                   Contact
                 </Link>

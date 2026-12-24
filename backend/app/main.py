@@ -22,7 +22,6 @@ from app.api.subscribers import router as subscribers_router
 from app.config import get_settings
 from app.database.seed import ensure_default_categories
 from app.database.session import SessionLocal
-from app.scheduler.runner import build_background_scheduler, run_startup_catchup_if_stale
 
 logging.basicConfig(
     level=logging.INFO,
@@ -34,21 +33,24 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     settings = get_settings()
-    try:
-        db = SessionLocal()
+    if settings.database_url.startswith("sqlite") or settings.enable_embedded_scheduler:
         try:
-            ensure_default_categories(db)
-        finally:
-            db.close()
-    except Exception as exc:
-        logger.warning(
-            "Startup category seed skipped (%s): %s",
-            type(exc).__name__,
-            exc,
-        )
+            db = SessionLocal()
+            try:
+                ensure_default_categories(db)
+            finally:
+                db.close()
+        except Exception as exc:
+            logger.warning(
+                "Startup category seed skipped (%s): %s",
+                type(exc).__name__,
+                exc,
+            )
 
     embedded_scheduler = None
     if settings.enable_embedded_scheduler:
+        from app.scheduler.runner import build_background_scheduler, run_startup_catchup_if_stale
+
         logger.info("Starting embedded single-worker APScheduler in FastAPI lifespan...")
         embedded_scheduler = build_background_scheduler()
         embedded_scheduler.start()
@@ -158,15 +160,48 @@ def create_app() -> FastAPI:
                 name="frontend-assets",
             )
 
+        spa_routes = {
+            "",
+            "news",
+            "subscribe",
+            "about",
+            "privacy",
+            "terms",
+            "contact",
+            "sign-in",
+            "forgot-password",
+            "reset-password",
+            "verify-email",
+            "unsubscribe",
+            "preferences",
+            "admin",
+        }
+        token_prefixes = ("verify-email/", "unsubscribe/", "reset-password/")
+
         @application.get("/{full_path:path}", include_in_schema=False)
         def serve_spa(full_path: str):
             if full_path.startswith("api/") or full_path == "api":
                 raise HTTPException(status_code=404, detail="Not Found")
-            if full_path:
-                candidate = (dist_dir / full_path).resolve()
-                if candidate.is_relative_to(dist_dir) and candidate.is_file():
-                    return FileResponse(str(candidate))
-            return FileResponse(str(index_html))
+            clean_path = full_path.strip("/")
+            if clean_path:
+                candidate = (dist_dir / clean_path).resolve()
+                if candidate.is_relative_to(dist_dir):
+                    if candidate.is_file():
+                        return FileResponse(str(candidate))
+                    if candidate.is_dir() and (candidate / "index.html").is_file():
+                        return FileResponse(str(candidate / "index.html"))
+            for prefix_route in token_prefixes:
+                if clean_path.startswith(prefix_route):
+                    route_dir = prefix_route.rstrip("/")
+                    target = dist_dir / route_dir / "index.html"
+                    return FileResponse(str(target if target.is_file() else index_html))
+            if clean_path in spa_routes:
+                target = dist_dir / clean_path / "index.html" if clean_path else index_html
+                return FileResponse(str(target if target.is_file() else index_html))
+            not_found_html = dist_dir / "404.html"
+            if not_found_html.is_file():
+                return FileResponse(str(not_found_html), status_code=404)
+            raise HTTPException(status_code=404, detail="Not Found")
 
     return application
 

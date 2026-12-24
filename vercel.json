@@ -7,10 +7,22 @@
       "buildCommand": "npm run build",
       "outputDirectory": "dist",
       "rewrites": [
-        {
-          "source": "/(.*)",
-          "destination": "/index.html"
-        }
+        { "source": "/news", "destination": "/news/index.html" },
+        { "source": "/subscribe", "destination": "/subscribe/index.html" },
+        { "source": "/about", "destination": "/about/index.html" },
+        { "source": "/privacy", "destination": "/privacy/index.html" },
+        { "source": "/terms", "destination": "/terms/index.html" },
+        { "source": "/contact", "destination": "/contact/index.html" },
+        { "source": "/sign-in", "destination": "/sign-in/index.html" },
+        { "source": "/forgot-password", "destination": "/forgot-password/index.html" },
+        { "source": "/reset-password", "destination": "/reset-password/index.html" },
+        { "source": "/reset-password/(.*)", "destination": "/reset-password/index.html" },
+        { "source": "/verify-email", "destination": "/verify-email/index.html" },
+        { "source": "/verify-email/(.*)", "destination": "/verify-email/index.html" },
+        { "source": "/unsubscribe", "destination": "/unsubscribe/index.html" },
+        { "source": "/unsubscribe/(.*)", "destination": "/unsubscribe/index.html" },
+        { "source": "/preferences", "destination": "/preferences/index.html" },
+        { "source": "/admin", "destination": "/admin/index.html" }
       ]
     },
     "backend": {

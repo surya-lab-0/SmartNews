@@ -284,7 +284,7 @@ export default function HeroSection() {
                         role="tab"
                         aria-selected={selected}
                         onClick={() => setActiveIndex(idx)}
-                        className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                        className={`inline-flex min-h-[44px] items-center rounded-full px-3.5 py-2 text-[11px] font-semibold transition-colors sm:min-h-0 sm:px-3 sm:py-1 ${
                           selected
                             ? 'bg-blue-700 text-white shadow-2xs'
                             : 'bg-stone-100 text-slate-600 hover:bg-stone-200 hover:text-slate-900'

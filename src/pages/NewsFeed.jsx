@@ -1,23 +1,61 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Newspaper, Search } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import ErrorMessage from '../components/ErrorMessage';
 import LoadingIndicator from '../components/LoadingIndicator';
 import PageHeader from '../components/PageHeader';
 import { getNewsCategories, listNews } from '../services/newsService';
 
+const VALID_PERIODS = new Set(['day', 'week', 'month']);
+
 export default function NewsFeed() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [articles, setArticles] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [selectedCategory, setSelectedCategory] = useState('');
-  const [selectedPeriod, setSelectedPeriod] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [page, setPage] = useState(1);
+
+  const selectedCategory = searchParams.get('category') || '';
+  const rawPeriod = searchParams.get('period') || '';
+  const selectedPeriod = VALID_PERIODS.has(rawPeriod) ? rawPeriod : '';
+  const urlSearch = searchParams.get('search') || '';
+  const parsedPage = Number.parseInt(searchParams.get('page') || '1', 10);
+  const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+
+  const [searchQuery, setSearchQuery] = useState(urlSearch);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const pageSize = 9;
+
+  useEffect(() => {
+    setSearchQuery(urlSearch);
+  }, [urlSearch]);
+
+  const updateUrlParams = (updates, { resetPage = true, replace = false } = {}) => {
+    const next = new URLSearchParams(searchParams);
+    if ('category' in updates) {
+      if (updates.category) next.set('category', updates.category);
+      else next.delete('category');
+    }
+    if ('period' in updates) {
+      if (updates.period) next.set('period', updates.period);
+      else next.delete('period');
+    }
+    if ('search' in updates) {
+      if (updates.search) next.set('search', updates.search);
+      else next.delete('search');
+    }
+
+    const targetPage = resetPage
+      ? 1
+      : Math.max(1, updates.page ?? page);
+    if (targetPage > 1) {
+      next.set('page', String(targetPage));
+    } else {
+      next.delete('page');
+    }
+    setSearchParams(next, { replace });
+  };
 
   useEffect(() => {
     getNewsCategories()
@@ -26,12 +64,13 @@ export default function NewsFeed() {
   }, []);
 
   useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (trimmed === urlSearch) return undefined;
     const timer = setTimeout(() => {
-      setDebouncedSearch(searchQuery.trim());
-      setPage(1);
+      updateUrlParams({ search: trimmed }, { resetPage: true });
     }, 250);
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery, urlSearch]);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,7 +80,7 @@ export default function NewsFeed() {
     const params = { page, page_size: pageSize };
     if (selectedCategory) params.category = selectedCategory;
     if (selectedPeriod) params.period = selectedPeriod;
-    if (debouncedSearch) params.search = debouncedSearch;
+    if (urlSearch) params.search = urlSearch;
 
     listNews(params)
       .then((res) => {
@@ -60,7 +99,7 @@ export default function NewsFeed() {
     return () => {
       cancelled = true;
     };
-  }, [selectedCategory, selectedPeriod, debouncedSearch, page]);
+  }, [selectedCategory, selectedPeriod, urlSearch, page]);
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
@@ -93,8 +132,7 @@ export default function NewsFeed() {
           <select
             value={selectedPeriod}
             onChange={(e) => {
-              setSelectedPeriod(e.target.value);
-              setPage(1);
+              updateUrlParams({ period: e.target.value }, { resetPage: true });
             }}
             aria-label="Filter by timeframe"
             className="rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-700 focus:ring-2 focus:ring-blue-100 focus:outline-none"
@@ -108,8 +146,7 @@ export default function NewsFeed() {
           <select
             value={selectedCategory}
             onChange={(e) => {
-              setSelectedCategory(e.target.value);
-              setPage(1);
+              updateUrlParams({ category: e.target.value }, { resetPage: true });
             }}
             aria-label="Filter by category"
             className="rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-700 focus:ring-2 focus:ring-blue-100 focus:outline-none"
@@ -193,7 +230,7 @@ export default function NewsFeed() {
                         href={article.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex shrink-0 items-center gap-1 font-semibold text-blue-700 no-underline transition-colors hover:text-blue-900"
+                        className="-mr-2 inline-flex min-h-[44px] shrink-0 items-center gap-1 px-2 font-semibold text-blue-700 no-underline transition-colors hover:text-blue-900 sm:mr-0 sm:min-h-0 sm:px-0"
                       >
                         <span>Read source</span>
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -212,16 +249,23 @@ export default function NewsFeed() {
                     <button
                       type="button"
                       disabled={page <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      className="rounded-lg border border-stone-300 bg-white px-3.5 py-1.5 font-medium text-slate-700 hover:bg-stone-50 disabled:opacity-50"
+                      onClick={() =>
+                        updateUrlParams({ page: Math.max(1, page - 1) }, { resetPage: false })
+                      }
+                      className="min-h-[44px] rounded-lg border border-stone-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-stone-50 disabled:opacity-50 sm:min-h-0 sm:px-3.5 sm:py-1.5"
                     >
                       Previous
                     </button>
                     <button
                       type="button"
                       disabled={page >= totalPages}
-                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                      className="rounded-lg border border-stone-300 bg-white px-3.5 py-1.5 font-medium text-slate-700 hover:bg-stone-50 disabled:opacity-50"
+                      onClick={() =>
+                        updateUrlParams(
+                          { page: Math.min(totalPages, page + 1) },
+                          { resetPage: false }
+                        )
+                      }
+                      className="min-h-[44px] rounded-lg border border-stone-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-stone-50 disabled:opacity-50 sm:min-h-0 sm:px-3.5 sm:py-1.5"
                     >
                       Next
                     </button>

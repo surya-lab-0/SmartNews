@@ -16,7 +16,6 @@ from app.auth.dependencies import (
 )
 from app.auth.rate_limiter import enforce_rate_limit
 from app.auth.security import verify_password
-from app.collectors.rss_collector import DEFAULT_RSS_SOURCES
 from app.config import get_settings
 from app.database.seed import ensure_default_categories
 from app.database.session import check_database_health, get_db
@@ -70,9 +69,6 @@ from app.schemas.admin import (
     VerificationNewsletterSection,
 )
 from app.schemas.auth import MessageResponse
-from app.services.email_service import EmailService
-from app.services.news_pipeline import NewsCollectionPipeline
-from app.services.newsletter_service import NewsletterService, compute_delivery_period
 
 router = APIRouter(
     prefix="/admin",
@@ -148,7 +144,8 @@ def trigger_manual_collection(
     _admin: Subscriber = Depends(get_current_admin_csrf),
     db: Session = Depends(get_db),
 ):
-    result = NewsCollectionPipeline().run(db, enrich_via_scraper=True)
+    pipeline_cls = globals().get("NewsCollectionPipeline") or __getattr__("NewsCollectionPipeline")
+    result = pipeline_cls().run(db, enrich_via_scraper=True)
     return ManualCollectionResponse(
         collection_log_id=result.collection_log_id,
         status=result.status,
@@ -463,6 +460,8 @@ def get_admin_subscribers(
 def send_smtp_test_email(
     admin: Subscriber = Depends(get_current_admin_csrf),
 ):
+    from app.services.email_service import EmailService
+
     email_service = EmailService()
     if not email_service.is_configured():
         raise HTTPException(
@@ -501,6 +500,8 @@ def send_test_newsletter(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Target subscriber not found.",
         )
+
+    from app.services.newsletter_service import NewsletterService, compute_delivery_period
 
     settings = get_settings()
     period_start, period_end = compute_delivery_period(
@@ -575,6 +576,8 @@ def preview_newsletter_recipients(
     _admin: Subscriber = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
+    from app.services.newsletter_service import compute_delivery_period
+
     settings = get_settings()
     period_start, period_end = compute_delivery_period(
         frequency, tz_name=settings.timezone
@@ -624,6 +627,8 @@ def dispatch_newsletters_to_subscribers(
         target=f"frequency:{payload.frequency}",
         request=request,
     )
+
+    from app.services.newsletter_service import NewsletterService, compute_delivery_period
 
     settings = get_settings()
     period_start, period_end = compute_delivery_period(
@@ -711,10 +716,13 @@ def verify_full_pipeline(
     db: Session = Depends(get_db),
 ):
     """Run backend DB check, RSS+scraper collection, and mail the newsletter strictly to the admin email."""
+    pipeline_cls = globals().get("NewsCollectionPipeline") or __getattr__("NewsCollectionPipeline")
+    from app.services.newsletter_service import NewsletterService
+
     check_database_health(db)
     dialect = db.bind.dialect.name if db.bind else "sqlite"
 
-    collection_result = NewsCollectionPipeline(max_scrapes_per_run=5).run(
+    collection_result = pipeline_cls(max_scrapes_per_run=5).run(
         db, enrich_via_scraper=True
     )
 
@@ -1360,6 +1368,10 @@ def get_admin_statistics(
         or 0
     )
 
+    from app.collectors.rss_collector import DEFAULT_RSS_SOURCES
+    from app.services.email_service import EmailService
+    from app.services.newsletter_service import compute_delivery_period
+
     frequency_summaries: list[FrequencyMonitoringStat] = []
     for freq in ("daily", "weekly", "monthly"):
         p_start, p_end = compute_delivery_period(freq, now_utc=now_utc, tz_name=settings.timezone)
@@ -1531,3 +1543,11 @@ def get_admin_statistics(
         successful_emails=successful_emails,
         frequency_summaries=frequency_summaries,
     )
+
+
+def __getattr__(name: str):
+    if name == "NewsCollectionPipeline":
+        from app.services.news_pipeline import NewsCollectionPipeline
+
+        return NewsCollectionPipeline
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
