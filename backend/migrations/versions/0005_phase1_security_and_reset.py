@@ -1,4 +1,4 @@
-"""Add password reset tokens, admin session reauth timestamp, and admin audit logs.
+"""Add password reset tokens, admin reauth, audit logs, shared rate limits, and dispatch locks.
 
 Revision ID: 0005_phase1_security_and_reset
 Revises: 0004_preserve_logs_on_cleanup
@@ -54,8 +54,48 @@ def upgrade() -> None:
     op.create_index("ix_admin_audit_logs_action", "admin_audit_logs", ["action"])
     op.create_index("ix_admin_audit_logs_created_at", "admin_audit_logs", ["created_at"])
 
+    op.create_table(
+        "rate_limit_hits",
+        sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
+        sa.Column("bucket_key", sa.String(length=255), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.PrimaryKeyConstraint("id"),
+    )
+    op.create_index(
+        "ix_rate_limit_hits_bucket_created",
+        "rate_limit_hits",
+        ["bucket_key", "created_at"],
+    )
+
+    op.create_table(
+        "newsletter_dispatch_locks",
+        sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
+        sa.Column("dispatch_key", sa.String(length=160), nullable=False),
+        sa.Column("frequency", sa.String(length=20), nullable=False),
+        sa.Column("period_start", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("period_end", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("locked_by", sa.String(length=254), nullable=False),
+        sa.Column("locked_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+        sa.PrimaryKeyConstraint("id"),
+        sa.UniqueConstraint("dispatch_key"),
+    )
+    op.create_index(
+        "ix_newsletter_dispatch_locks_dispatch_key",
+        "newsletter_dispatch_locks",
+        ["dispatch_key"],
+        unique=True,
+    )
+    op.create_index(
+        "ix_newsletter_dispatch_locks_expires_at",
+        "newsletter_dispatch_locks",
+        ["expires_at"],
+    )
+
 
 def downgrade() -> None:
+    op.drop_table("newsletter_dispatch_locks")
+    op.drop_table("rate_limit_hits")
     op.drop_table("admin_audit_logs")
     op.drop_table("password_reset_tokens")
     with op.batch_alter_table("authentication_sessions") as batch_op:

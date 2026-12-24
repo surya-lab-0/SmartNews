@@ -30,7 +30,6 @@ def temp_db_engine(tmp_path, monkeypatch):
     monkeypatch.setenv("SMTP_HOST", "localhost")
     monkeypatch.setenv("SMTP_FROM_EMAIL", "noreply@smartnews.test")
     get_settings.cache_clear()
-    rate_limiter.reset()
 
     engine = create_db_engine(db_url)
     Base.metadata.create_all(bind=engine)

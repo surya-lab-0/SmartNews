@@ -1,11 +1,12 @@
 from app.models.article import Article, ArticleCategory, Category
-from app.models.auth import AuthSession, EmailVerificationToken, PasswordResetToken
+from app.models.auth import AuthSession, EmailVerificationToken, PasswordResetToken, RateLimitHit
 from app.models.logs import (
     AdminAuditLog,
     CollectionLog,
     EmailDeliveryLog,
     ExtractionAttemptLog,
     FeedCollectionLog,
+    NewsletterDispatchLock,
     NewsletterLog,
     NewsletterSelectionLog,
 )
@@ -22,9 +23,11 @@ __all__ = [
     "EmailVerificationToken",
     "ExtractionAttemptLog",
     "FeedCollectionLog",
+    "NewsletterDispatchLock",
     "NewsletterLog",
     "NewsletterSelectionLog",
     "PasswordResetToken",
+    "RateLimitHit",
     "Subscriber",
     "SubscriberDeliverySetting",
     "SubscriberPreference",

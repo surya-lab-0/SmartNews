@@ -5,10 +5,10 @@
  */
 export const SITE_META = {
   brandName: 'Auvyrix',
-  supportEmail: (import.meta.env.VITE_SUPPORT_EMAIL || '').trim(),
-  operatorName: (import.meta.env.VITE_OPERATOR_NAME || '').trim(),
+  supportEmail: (import.meta.env.VITE_SUPPORT_EMAIL || 'selibomlayor@gmail.com').trim(),
+  operatorName: (import.meta.env.VITE_OPERATOR_NAME || 'Surya Boganadhula').trim(),
   operatorType: 'individual', // 'individual' | 'organization'
-  country: (import.meta.env.VITE_OPERATOR_COUNTRY || '').trim(),
+  country: (import.meta.env.VITE_OPERATOR_COUNTRY || 'India').trim(),
   lastUpdated: 'December 24, 2026',
   articleRetentionSummary:
     'Collected news articles are retained for 7 days (168 hours), or longer while needed by an open or failed newsletter delivery.',
@@ -26,8 +26,5 @@ export function formatOperatorLine(meta = SITE_META) {
       : `${meta.brandName} operator details can be configured in siteMeta.`;
   }
   const locationPart = meta.country ? ` in ${meta.country}` : '';
-  if (meta.operatorType === 'individual') {
-    return `${meta.brandName} is operated by ${meta.operatorName}${locationPart}.`;
-  }
   return `${meta.brandName} is operated by ${meta.operatorName}${locationPart}.`;
 }

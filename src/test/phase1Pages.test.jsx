@@ -37,6 +37,8 @@ describe('Phase 1 Legal, Contact, Password Reset, and Account Deletion Pages', (
 
     renderRoute('/contact');
     expect(screen.getByRole('heading', { name: /Contact Auvyrix/i })).toBeInTheDocument();
+    expect(screen.getByText('selibomlayor@gmail.com')).toBeInTheDocument();
+    expect(screen.getByText(/operated by Surya Boganadhula in India/i)).toBeInTheDocument();
     expect(screen.queryByText(/Placeholder/i)).not.toBeInTheDocument();
   });
 

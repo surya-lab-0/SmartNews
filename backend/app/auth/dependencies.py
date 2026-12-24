@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import hmac
+from urllib.parse import urlparse
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
@@ -66,6 +67,18 @@ def verify_csrf_token(
         return auth_session, subscriber
 
     settings = get_settings()
+    origin_hdr = request.headers.get("Origin") or request.headers.get("Referer")
+    if origin_hdr:
+        parsed_req = urlparse(origin_hdr)
+        req_origin = f"{parsed_req.scheme}://{parsed_req.netloc}".lower() if parsed_req.netloc else ""
+        allowed = {o.rstrip("/").lower() for o in settings.cors_origins()}
+        host_hdr = (request.headers.get("Host") or "").strip().lower()
+        if req_origin and req_origin not in allowed and parsed_req.netloc.lower() != host_hdr:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Cross-origin request rejected.",
+            )
+
     header_token = request.headers.get("X-CSRF-Token")
     cookie_token = request.cookies.get(settings.csrf_cookie_name)
 

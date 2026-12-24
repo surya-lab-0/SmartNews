@@ -259,8 +259,15 @@ DIRECT_DATABASE_URL="postgresql://user:pass@ep-host.ap-southeast-1.aws.neon.tech
 - `backup_neon` automatically strips `-pooler.` from Neon hostnames if `DIRECT_DATABASE_URL` is omitted and `DATABASE_URL` is used.
 
 ### Test Restore on a Separate Neon Branch or Local PostgreSQL (Never Overwrite Production Directly)
+On a separate Neon branch:
 ```bash
 pg_restore --clean --if-exists --no-owner --no-acl \
-  --dbname="postgresql://user:pass@<SEPARATE_BRANCH_OR_LOCAL_PG_HOST>/neondb?sslmode=require" \
+  --dbname="postgresql://user:pass@<SEPARATE_NEON_BRANCH_HOST>/neondb?sslmode=require" \
   backend/backups/auvyrix-neon-YYYYMMDD-HHMMSS.dump
+```
+On a local standard PostgreSQL server (strip Neon's internal `pg_attver` storage parameter):
+```bash
+pg_restore --no-owner --no-acl -f - backend/backups/auvyrix-neon-YYYYMMDD-HHMMSS.dump \
+  | grep -v "SET (pg_attver=" \
+  | psql -v ON_ERROR_STOP=1 --dbname="postgresql://postgres@localhost:5432/auvyrix_restore_test"
 ```

@@ -17,6 +17,8 @@ import shutil
 import subprocess
 from urllib.parse import urlparse, urlunparse
 
+from app.config import get_settings
+
 
 def derive_direct_postgres_url(raw_url: str) -> str:
     cleaned = (raw_url or "").strip().strip("'\"")
@@ -32,17 +34,16 @@ def derive_direct_postgres_url(raw_url: str) -> str:
         raise ValueError("Neon pg_dump backup requires a PostgreSQL connection URL.")
 
     host = parsed.hostname or ""
-    if "-pooler." in host:
-        direct_host = host.replace("-pooler.", ".", 1)
-        port_part = f":{parsed.port}" if parsed.port else ""
-        userinfo = ""
-        if parsed.username:
-            userinfo = parsed.username
-            if parsed.password is not None:
-                userinfo += f":{parsed.password}"
-            userinfo += "@"
-        netloc = f"{userinfo}{direct_host}{port_part}"
-        parsed = parsed._replace(netloc=netloc)
+    direct_host = host.replace("-pooler.", ".", 1) if "-pooler." in host else host
+    port = parsed.port or 5432
+    userinfo = ""
+    if parsed.username:
+        userinfo = parsed.username
+        if parsed.password is not None:
+            userinfo += f":{parsed.password}"
+        userinfo += "@"
+    netloc = f"{userinfo}{direct_host}:{port}"
+    parsed = parsed._replace(netloc=netloc)
     return urlunparse(parsed)
 
 
@@ -60,7 +61,12 @@ def main() -> int:
         print("Error: pg_dump not found on PATH. Install PostgreSQL client tools (e.g. brew install libpq).")
         return 1
 
-    raw_url = os.environ.get("DIRECT_DATABASE_URL") or os.environ.get("DATABASE_URL") or ""
+    raw_url = (
+        os.environ.get("DIRECT_DATABASE_URL")
+        or os.environ.get("DATABASE_URL")
+        or get_settings().database_url
+        or ""
+    )
     if not raw_url:
         print("Error: Set DIRECT_DATABASE_URL or DATABASE_URL in the environment before running backup.")
         return 1
@@ -79,7 +85,10 @@ def main() -> int:
         f"--file={dump_path}",
         direct_url,
     ]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    env = dict(os.environ)
+    env.pop("PGPORT", None)
+    env.setdefault("PGCONNECT_TIMEOUT", "15")
+    res = subprocess.run(cmd, env=env, capture_output=True, text=True)
     if res.returncode != 0:
         if dump_path.exists():
             dump_path.unlink()

@@ -1,3 +1,4 @@
+import os
 import secrets
 from functools import lru_cache
 from typing import List
@@ -32,6 +33,15 @@ class Settings(BaseSettings):
     allow_admin_db_clear: bool = False
     cookie_secure: bool = False
     cookie_samesite: str = "lax"
+
+    @property
+    def effective_cookie_secure(self) -> bool:
+        return (
+            self.cookie_secure
+            or self.app_env.lower() == "production"
+            or self.frontend_url.lower().startswith("https://")
+            or bool(os.environ.get("VERCEL"))
+        )
     session_cookie_name: str = "smartnews_session"
     csrf_cookie_name: str = "smartnews_csrf"
 

@@ -1,12 +1,12 @@
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
-import threading
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from sqlalchemy import func, inspect, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.auth.dependencies import (
@@ -28,6 +28,7 @@ from app.models.logs import (
     EmailDeliveryLog,
     ExtractionAttemptLog,
     FeedCollectionLog,
+    NewsletterDispatchLock,
     NewsletterLog,
     NewsletterSelectionLog,
 )
@@ -79,9 +80,6 @@ router = APIRouter(
     dependencies=[Depends(get_current_admin)],
 )
 
-_ADMIN_DISPATCH_LOCK = threading.Lock()
-_ACTIVE_ADMIN_DISPATCHES: set[tuple[str, str, str]] = set()
-
 
 def _as_utc(dt: datetime) -> datetime:
     if dt.tzinfo is None:
@@ -127,8 +125,8 @@ def _verify_admin_password_or_raise(
     request: Request,
 ) -> None:
     ip = _client_ip(request)
-    enforce_rate_limit("admin_reauth_ip", ip, max_requests=10, window_seconds=300)
-    enforce_rate_limit("admin_reauth_user", str(admin.id), max_requests=10, window_seconds=300)
+    enforce_rate_limit("admin_reauth_ip", ip, max_requests=10, window_seconds=300, db=db)
+    enforce_rate_limit("admin_reauth_user", str(admin.id), max_requests=10, window_seconds=300, db=db)
     if not password or not verify_password(password, admin.password_hash):
         _write_audit_log(
             db,
@@ -631,24 +629,44 @@ def dispatch_newsletters_to_subscribers(
     period_start, period_end = compute_delivery_period(
         payload.frequency, tz_name=settings.timezone
     )
-    dispatch_key = (
-        payload.frequency,
-        period_start.isoformat(),
-        period_end.isoformat(),
+    dispatch_key = f"{payload.frequency}:{period_start.isoformat()}:{period_end.isoformat()}"
+    now = datetime.now(timezone.utc)
+
+    # Cross-instance serverless lock stored in PostgreSQL/SQLite
+    db.query(NewsletterDispatchLock).filter(
+        NewsletterDispatchLock.expires_at <= now
+    ).delete(synchronize_session=False)
+    db.commit()
+
+    lock_row = NewsletterDispatchLock(
+        dispatch_key=dispatch_key,
+        frequency=payload.frequency,
+        period_start=period_start,
+        period_end=period_end,
+        locked_by=admin.email,
+        locked_at=now,
+        expires_at=now + timedelta(minutes=5),
     )
-    with _ADMIN_DISPATCH_LOCK:
-        if dispatch_key in _ACTIVE_ADMIN_DISPATCHES:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f"A {payload.frequency} newsletter dispatch for this period is already in progress.",
-            )
-        _ACTIVE_ADMIN_DISPATCHES.add(dispatch_key)
+    db.add(lock_row)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"A {payload.frequency} newsletter dispatch for this period is already in progress.",
+        )
 
     try:
         report = NewsletterService().run_for_frequency(db, frequency=payload.frequency)
     finally:
-        with _ADMIN_DISPATCH_LOCK:
-            _ACTIVE_ADMIN_DISPATCHES.discard(dispatch_key)
+        try:
+            db.query(NewsletterDispatchLock).filter(
+                NewsletterDispatchLock.dispatch_key == dispatch_key
+            ).delete(synchronize_session=False)
+            db.commit()
+        except Exception:
+            db.rollback()
 
     _write_audit_log(
         db,

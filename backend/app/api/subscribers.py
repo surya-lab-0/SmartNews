@@ -87,13 +87,6 @@ def verify_subscriber_email(
     )
 
 
-@router.get("/verify")
-def redirect_verify_to_frontend(token: str = Query(..., min_length=1, max_length=512)):
-    settings = get_settings()
-    target = f"{settings.frontend_url.rstrip('/')}/verify-email?token={quote(token)}"
-    return RedirectResponse(url=target, status_code=status.HTTP_302_FOUND)
-
-
 @router.post(
     "/resend-verification",
     response_model=MessageResponse,
@@ -182,7 +175,7 @@ def delete_my_account(
     db: Session = Depends(get_db),
 ):
     _, subscriber = session_and_sub
-    enforce_rate_limit("delete_account_sub", str(subscriber.id), max_requests=5, window_seconds=300)
+    enforce_rate_limit("delete_account_sub", str(subscriber.id), max_requests=5, window_seconds=300, db=db)
     SubscriberService().delete_subscriber_account(
         db,
         subscriber=subscriber,

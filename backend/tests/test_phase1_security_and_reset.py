@@ -13,6 +13,7 @@ from app.models.logs import (
     CollectionLog,
     EmailDeliveryLog,
     FeedCollectionLog,
+    NewsletterDispatchLock,
     NewsletterLog,
     NewsletterSelectionLog,
 )
@@ -152,7 +153,7 @@ def test_forgot_password_rate_limit_with_retry_after(client, db_session):
     settings = get_settings()
     orig = settings.rate_limit_enabled
     settings.rate_limit_enabled = True
-    rate_limiter.reset()
+    rate_limiter.reset(db_session)
     try:
         for _ in range(5):
             r = client.post("/api/v1/auth/forgot-password", json={"email": "rl@example.com"})
@@ -162,7 +163,7 @@ def test_forgot_password_rate_limit_with_retry_after(client, db_session):
         assert "Retry-After" in blocked.headers
     finally:
         settings.rate_limit_enabled = orig
-        rate_limiter.reset()
+        rate_limiter.reset(db_session)
 
 
 def test_self_service_account_deletion_vs_unsubscribe(client, db_session):
@@ -381,4 +382,128 @@ def test_backup_helper_strips_neon_pooler_hostname():
     direct = derive_direct_postgres_url(
         "postgresql+psycopg://u:p@ep-cool-123-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require"
     )
-    assert direct == "postgresql://u:p@ep-cool-123.ap-southeast-1.aws.neon.tech/neondb?sslmode=require"
+    assert direct == "postgresql://u:p@ep-cool-123.ap-southeast-1.aws.neon.tech:5432/neondb?sslmode=require"
+
+
+def test_production_cookie_secure_origin_check_default_db_clear_and_dispatch_resume(
+    client, db_session, monkeypatch
+):
+    from app.config import Settings
+    from app.services.newsletter_service import compute_delivery_period
+
+    # 1. Default ALLOW_ADMIN_DB_CLEAR when omitted is False; effective_cookie_secure is True in production
+    monkeypatch.delenv("ALLOW_ADMIN_DB_CLEAR", raising=False)
+    monkeypatch.delenv("COOKIE_SECURE", raising=False)
+    prod_settings = Settings(_env_file=None, app_env="production", frontend_url="https://auvyrix.vercel.app")
+    assert prod_settings.allow_admin_db_clear is False
+    assert prod_settings.effective_cookie_secure is True
+
+    # Verify Set-Cookie includes Secure when app_env=production
+    cats = ensure_default_categories(db_session)
+    _create_user(db_session, email="secadmin@example.com", password="AdminPassword123!", is_admin=True, category_ids=[cats["Technology"].id])
+    _create_user(db_session, email="sub1@example.com", password="StrongPass1!", frequency="daily", category_ids=[cats["Technology"].id])
+    _create_user(db_session, email="sub2@example.com", password="StrongPass1!", frequency="daily", category_ids=[cats["Technology"].id])
+    p_start, p_end = compute_delivery_period("daily", tz_name=get_settings().timezone)
+    art = Article(
+        title="Important Tech Story",
+        url="https://bbc.co.uk/news/tech-resume-1",
+        canonical_url="https://bbc.co.uk/news/tech-resume-1",
+        source="BBC Technology",
+        summary="Editorial summary.",
+        published_at=p_start + timedelta(hours=2),
+        quality_score=90.0,
+        quality_status="HIGH_QUALITY",
+        importance_score=80.0,
+        importance_level="HIGH",
+        is_qualified=True,
+    )
+    db_session.add(art)
+    db_session.flush()
+    db_session.add(ArticleCategory(article_id=art.id, category_id=cats["Technology"].id, confidence=0.9, is_primary=True))
+    db_session.commit()
+
+    settings = get_settings()
+    orig_env = settings.app_env
+    settings.app_env = "production"
+    try:
+        login_res = client.post(
+            "/api/v1/auth/login",
+            json={"email": "secadmin@example.com", "password": "AdminPassword123!"},
+        )
+        assert login_res.status_code == 200
+        cookie_hdr = next(h for h in login_res.headers.get_list("set-cookie") if h.startswith("smartnews_session="))
+        assert "secure" in cookie_hdr.lower()
+    finally:
+        settings.app_env = orig_env
+
+    # Re-authenticate on HTTP testserver so TestClient attaches non-Secure cookies for subsequent CSRF/dispatch checks
+    assert client.post(
+        "/api/v1/auth/login",
+        json={"email": "secadmin@example.com", "password": "AdminPassword123!"},
+    ).status_code == 200
+    csrf = client.cookies.get("smartnews_csrf")
+
+    # 2. Cross-origin Origin header rejected even with CSRF token
+    bad_origin = client.post(
+        "/api/v1/admin/reauth",
+        headers={"X-CSRF-Token": csrf, "Origin": "https://evil.example.com"},
+        json={"admin_password": "AdminPassword123!"},
+    )
+    assert bad_origin.status_code == 403
+
+    # 3. Cross-instance NewsletterDispatchLock row blocks overlapping serverless dispatch (409)
+    p_start, p_end = compute_delivery_period("daily", tz_name=settings.timezone)
+    d_key = f"daily:{p_start.isoformat()}:{p_end.isoformat()}"
+    db_session.add(
+        NewsletterDispatchLock(
+            dispatch_key=d_key,
+            frequency="daily",
+            period_start=p_start,
+            period_end=p_end,
+            locked_by="other-instance@example.com",
+            locked_at=datetime.now(timezone.utc),
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+        )
+    )
+    db_session.commit()
+    locked_resp = client.post(
+        "/api/v1/admin/newsletter/dispatch",
+        headers={"X-CSRF-Token": csrf},
+        json={"frequency": "daily", "admin_password": "AdminPassword123!"},
+    )
+    assert locked_resp.status_code == 409
+    db_session.query(NewsletterDispatchLock).filter(NewsletterDispatchLock.dispatch_key == d_key).delete()
+    db_session.commit()
+
+    # 4. Halfway dispatch failure resumes cleanly without emailing already-succeeded subscribers twice
+    sent_to: list[str] = []
+
+    def flaky_send(self, *, to_email, **kwargs):
+        if to_email == "sub2@example.com" and "FAIL:sub2@example.com" not in sent_to:
+            # First run fails on sub2 only; sub1 & secadmin succeed
+            sent_to.append(f"FAIL:{to_email}")
+            return EmailSendResult(accepted=False, status="failed", error_message="Transient SMTP failure")
+        sent_to.append(to_email)
+        return EmailSendResult(accepted=True, status="smtp_accepted")
+
+    with patch("app.services.email_service.EmailService.send_newsletter_email", new=flaky_send):
+        first_run = client.post(
+            "/api/v1/admin/newsletter/dispatch",
+            headers={"X-CSRF-Token": csrf},
+            json={"frequency": "daily", "admin_password": "AdminPassword123!"},
+        )
+        assert first_run.status_code == 200
+        assert first_run.json()["newsletters_failed"] == 1
+        assert first_run.json()["newsletters_sent"] >= 1
+
+        # Retry/resume sends ONLY to sub2; sub1 and secadmin are skipped_duplicate
+        second_run = client.post(
+            "/api/v1/admin/newsletter/dispatch",
+            headers={"X-CSRF-Token": csrf},
+            json={"frequency": "daily", "admin_password": "AdminPassword123!"},
+        )
+        assert second_run.status_code == 200
+        assert second_run.json()["newsletters_sent"] == 1
+        assert second_run.json()["newsletters_failed"] == 0
+        assert second_run.json()["newsletters_skipped_duplicate"] >= 2
+        assert sent_to.count("sub1@example.com") == 1

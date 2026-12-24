@@ -184,3 +184,19 @@ class AdminAuditLog(Base):
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="success")
     client_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class NewsletterDispatchLock(Base):
+    __tablename__ = "newsletter_dispatch_locks"
+    __table_args__ = (
+        Index("ix_newsletter_dispatch_locks_expires_at", "expires_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    dispatch_key: Mapped[str] = mapped_column(String(160), nullable=False, unique=True, index=True)
+    frequency: Mapped[str] = mapped_column(String(20), nullable=False)
+    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    locked_by: Mapped[str] = mapped_column(String(254), nullable=False)
+    locked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

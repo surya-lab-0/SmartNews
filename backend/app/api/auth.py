@@ -60,7 +60,7 @@ def login(
         key=settings.session_cookie_name,
         value=raw_session_token,
         httponly=True,
-        secure=settings.cookie_secure,
+        secure=settings.effective_cookie_secure,
         samesite=settings.cookie_samesite,
         max_age=max_age,
         path="/",
@@ -69,7 +69,7 @@ def login(
         key=settings.csrf_cookie_name,
         value=raw_csrf_token,
         httponly=False,
-        secure=settings.cookie_secure,
+        secure=settings.effective_cookie_secure,
         samesite=settings.cookie_samesite,
         max_age=max_age,
         path="/",
@@ -88,8 +88,18 @@ def logout(
     auth_session, _ = session_and_sub
     SubscriberService().revoke_session(db, auth_session)
 
-    response.delete_cookie(key=settings.session_cookie_name, path="/")
-    response.delete_cookie(key=settings.csrf_cookie_name, path="/")
+    response.delete_cookie(
+        key=settings.session_cookie_name,
+        path="/",
+        secure=settings.effective_cookie_secure,
+        samesite=settings.cookie_samesite,
+    )
+    response.delete_cookie(
+        key=settings.csrf_cookie_name,
+        path="/",
+        secure=settings.effective_cookie_secure,
+        samesite=settings.cookie_samesite,
+    )
     return MessageResponse(message="Signed out successfully.")
 
 
@@ -108,7 +118,7 @@ def forgot_password(
     request: Request,
     db: Session = Depends(get_db),
 ):
-    enforce_rate_limit("auth_forgot_email", payload.email, max_requests=5, window_seconds=300)
+    enforce_rate_limit("auth_forgot_email", payload.email, max_requests=5, window_seconds=300, db=db)
     SubscriberService().request_password_reset(db, payload.email)
     return MessageResponse(
         message="If an active verified account exists for that email address, a password reset link has been sent."
@@ -131,8 +141,18 @@ def reset_password(
         raw_token=payload.token,
         new_password=payload.password,
     )
-    response.delete_cookie(key=settings.session_cookie_name, path="/")
-    response.delete_cookie(key=settings.csrf_cookie_name, path="/")
+    response.delete_cookie(
+        key=settings.session_cookie_name,
+        path="/",
+        secure=settings.effective_cookie_secure,
+        samesite=settings.cookie_samesite,
+    )
+    response.delete_cookie(
+        key=settings.csrf_cookie_name,
+        path="/",
+        secure=settings.effective_cookie_secure,
+        samesite=settings.cookie_samesite,
+    )
     return MessageResponse(
         message="Your password has been reset and existing sessions have been signed out. Please sign in with your new password."
     )
