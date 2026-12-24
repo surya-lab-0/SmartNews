@@ -1,14 +1,21 @@
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
+import threading
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from sqlalchemy import func, inspect, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth.dependencies import get_current_admin, get_current_admin_csrf
+from app.auth.dependencies import (
+    get_current_admin,
+    get_current_admin_csrf,
+    get_current_admin_session_csrf,
+)
+from app.auth.rate_limiter import enforce_rate_limit
+from app.auth.security import verify_password
 from app.collectors.rss_collector import DEFAULT_RSS_SOURCES
 from app.config import get_settings
 from app.database.seed import ensure_default_categories
@@ -16,6 +23,7 @@ from app.database.session import check_database_health, get_db
 from app.models.article import Article, ArticleCategory, Category
 from app.models.auth import AuthSession, EmailVerificationToken
 from app.models.logs import (
+    AdminAuditLog,
     CollectionLog,
     EmailDeliveryLog,
     ExtractionAttemptLog,
@@ -29,6 +37,8 @@ from app.models.subscriber import (
     SubscriberPreference,
 )
 from app.schemas.admin import (
+    AdminReauthRequest,
+    AdminReauthResponse,
     AdminStatsResponse,
     ArticleInspectionResponse,
     CategoryArticleStat,
@@ -47,6 +57,7 @@ from app.schemas.admin import (
     NewsletterDispatchRequest,
     NewsletterDispatchResponse,
     NewsletterLogResponse,
+    NewsletterRecipientPreviewResponse,
     NewsletterSelectionLogResponse,
     PipelineCollectorVerification,
     PipelineNewsletterVerification,
@@ -62,7 +73,76 @@ from app.services.email_service import EmailService
 from app.services.news_pipeline import NewsCollectionPipeline
 from app.services.newsletter_service import NewsletterService, compute_delivery_period
 
-router = APIRouter(prefix="/admin", tags=["Admin"])
+router = APIRouter(
+    prefix="/admin",
+    tags=["Admin"],
+    dependencies=[Depends(get_current_admin)],
+)
+
+_ADMIN_DISPATCH_LOCK = threading.Lock()
+_ACTIVE_ADMIN_DISPATCHES: set[tuple[str, str, str]] = set()
+
+
+def _as_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _write_audit_log(
+    db: Session,
+    *,
+    admin: Subscriber,
+    action: str,
+    target: str | None = None,
+    details: dict | None = None,
+    status_val: str = "success",
+    client_ip: str | None = None,
+) -> None:
+    db.add(
+        AdminAuditLog(
+            admin_id=admin.id,
+            admin_email=admin.email,
+            action=action[:64],
+            target=target[:255] if target else None,
+            details=json.dumps(details, default=str) if details is not None else None,
+            status=status_val[:24],
+            client_ip=client_ip[:64] if client_ip else None,
+        )
+    )
+    db.commit()
+
+
+def _verify_admin_password_or_raise(
+    db: Session,
+    *,
+    admin: Subscriber,
+    password: str,
+    action: str,
+    target: str | None,
+    request: Request,
+) -> None:
+    ip = _client_ip(request)
+    enforce_rate_limit("admin_reauth_ip", ip, max_requests=10, window_seconds=300)
+    enforce_rate_limit("admin_reauth_user", str(admin.id), max_requests=10, window_seconds=300)
+    if not password or not verify_password(password, admin.password_hash):
+        _write_audit_log(
+            db,
+            admin=admin,
+            action=action,
+            target=target,
+            details={"reason": "invalid_password"},
+            status_val="denied",
+            client_ip=ip,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator password verification failed.",
+        )
 
 
 @router.post("/collect", response_model=ManualCollectionResponse)
@@ -455,14 +535,139 @@ def send_test_newsletter(
     )
 
 
+@router.post("/reauth", response_model=AdminReauthResponse)
+def reauthenticate_admin_session(
+    payload: AdminReauthRequest,
+    request: Request,
+    session_and_admin: tuple[AuthSession, Subscriber] = Depends(get_current_admin_session_csrf),
+    db: Session = Depends(get_db),
+):
+    auth_session, admin = session_and_admin
+    settings = get_settings()
+    _verify_admin_password_or_raise(
+        db,
+        admin=admin,
+        password=payload.admin_password,
+        action="admin_reauth",
+        target=f"session:{auth_session.id}",
+        request=request,
+    )
+    now = datetime.now(timezone.utc)
+    auth_session.admin_reauth_at = now
+    db.commit()
+    _write_audit_log(
+        db,
+        admin=admin,
+        action="admin_reauth",
+        target=f"session:{auth_session.id}",
+        details={"ttl_seconds": settings.admin_reauth_ttl_seconds},
+        status_val="success",
+        client_ip=_client_ip(request),
+    )
+    return AdminReauthResponse(
+        reauth_valid_seconds=settings.admin_reauth_ttl_seconds,
+        expires_at=now + timedelta(seconds=settings.admin_reauth_ttl_seconds),
+        message="Administrator password verified for row deletion (valid for 5 minutes).",
+    )
+
+
+@router.get("/newsletter/preview-recipients", response_model=NewsletterRecipientPreviewResponse)
+def preview_newsletter_recipients(
+    frequency: str = Query(default="daily", pattern="^(daily|weekly|monthly)$"),
+    _admin: Subscriber = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    settings = get_settings()
+    period_start, period_end = compute_delivery_period(
+        frequency, tz_name=settings.timezone
+    )
+    recipient_count = (
+        db.query(func.count(Subscriber.id))
+        .join(
+            SubscriberDeliverySetting,
+            SubscriberDeliverySetting.subscriber_id == Subscriber.id,
+        )
+        .filter(
+            Subscriber.is_verified.is_(True),
+            Subscriber.is_active.is_(True),
+            SubscriberDeliverySetting.delivery_frequency == frequency,
+        )
+        .scalar()
+        or 0
+    )
+    active_total = (
+        db.query(func.count(Subscriber.id))
+        .filter(Subscriber.is_verified.is_(True), Subscriber.is_active.is_(True))
+        .scalar()
+        or 0
+    )
+    return NewsletterRecipientPreviewResponse(
+        frequency=frequency,
+        recipient_count=recipient_count,
+        active_subscribers_total=active_total,
+        period_start=period_start,
+        period_end=period_end,
+    )
+
+
 @router.post("/newsletter/dispatch", response_model=NewsletterDispatchResponse)
 def dispatch_newsletters_to_subscribers(
     payload: NewsletterDispatchRequest,
-    _admin: Subscriber = Depends(get_current_admin_csrf),
+    request: Request,
+    admin: Subscriber = Depends(get_current_admin_csrf),
     db: Session = Depends(get_db),
 ):
     """Send scheduled-style personalized newsletters to all eligible verified, active subscribers."""
-    report = NewsletterService().run_for_frequency(db, frequency=payload.frequency)
+    _verify_admin_password_or_raise(
+        db,
+        admin=admin,
+        password=payload.admin_password,
+        action="newsletter_dispatch",
+        target=f"frequency:{payload.frequency}",
+        request=request,
+    )
+
+    settings = get_settings()
+    period_start, period_end = compute_delivery_period(
+        payload.frequency, tz_name=settings.timezone
+    )
+    dispatch_key = (
+        payload.frequency,
+        period_start.isoformat(),
+        period_end.isoformat(),
+    )
+    with _ADMIN_DISPATCH_LOCK:
+        if dispatch_key in _ACTIVE_ADMIN_DISPATCHES:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"A {payload.frequency} newsletter dispatch for this period is already in progress.",
+            )
+        _ACTIVE_ADMIN_DISPATCHES.add(dispatch_key)
+
+    try:
+        report = NewsletterService().run_for_frequency(db, frequency=payload.frequency)
+    finally:
+        with _ADMIN_DISPATCH_LOCK:
+            _ACTIVE_ADMIN_DISPATCHES.discard(dispatch_key)
+
+    _write_audit_log(
+        db,
+        admin=admin,
+        action="newsletter_dispatch",
+        target=f"frequency:{payload.frequency}",
+        details={
+            "period_start": period_start.isoformat(),
+            "period_end": period_end.isoformat(),
+            "targeted": report.subscribers_targeted,
+            "sent": report.newsletters_sent,
+            "skipped_empty": report.newsletters_skipped_empty,
+            "skipped_duplicate": report.newsletters_skipped_duplicate,
+            "failed": report.newsletters_failed,
+        },
+        status_val="success",
+        client_ip=_client_ip(request),
+    )
+
     msg = (
         f"Processed {report.subscribers_targeted} verified {payload.frequency} subscriber(s): "
         f"{report.newsletters_sent} sent, "
@@ -726,14 +931,42 @@ def get_database_table_rows(
 def delete_database_row(
     table_name: str,
     row_id: int,
-    admin: Subscriber = Depends(get_current_admin_csrf),
+    request: Request,
+    x_admin_password: str | None = Header(default=None),
+    session_and_admin: tuple[AuthSession, Subscriber] = Depends(get_current_admin_session_csrf),
     db: Session = Depends(get_db),
 ):
+    auth_session, admin = session_and_admin
     if table_name not in DELETABLE_ROW_TABLES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Deleting rows from '{table_name}' directly is not permitted.",
         )
+
+    settings = get_settings()
+    now = datetime.now(timezone.utc)
+    reauth_valid = (
+        auth_session.admin_reauth_at is not None
+        and (now - _as_utc(auth_session.admin_reauth_at)).total_seconds()
+        <= settings.admin_reauth_ttl_seconds
+    )
+
+    if not reauth_valid:
+        if not x_admin_password:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Recent administrator password verification is required (re-enter password to continue).",
+            )
+        _verify_admin_password_or_raise(
+            db,
+            admin=admin,
+            password=x_admin_password,
+            action="db_row_delete",
+            target=f"{table_name}:{row_id}",
+            request=request,
+        )
+        auth_session.admin_reauth_at = now
+        db.commit()
 
     if table_name == "subscribers" and row_id == admin.id:
         raise HTTPException(
@@ -751,20 +984,62 @@ def delete_database_row(
 
     db.delete(record)
     db.commit()
+    _write_audit_log(
+        db,
+        admin=admin,
+        action="db_row_delete",
+        target=f"{table_name}:{row_id}",
+        details={"table_name": table_name, "row_id": row_id},
+        status_val="success",
+        client_ip=_client_ip(request),
+    )
     return MessageResponse(message=f"Deleted record #{row_id} from {table_name}.")
 
 
 @router.post("/db/clear", response_model=DbClearResponse)
 def clear_database_scope(
     payload: DbClearRequest,
+    request: Request,
     admin: Subscriber = Depends(get_current_admin_csrf),
     db: Session = Depends(get_db),
 ):
+    settings = get_settings()
+    if not settings.allow_admin_db_clear:
+        _write_audit_log(
+            db,
+            admin=admin,
+            action="db_clear",
+            target=f"scope:{payload.scope}",
+            details={"reason": "disabled_in_environment"},
+            status_val="denied",
+            client_ip=_client_ip(request),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Database clear is disabled by server configuration (ALLOW_ADMIN_DB_CLEAR=false).",
+        )
+
     if payload.confirm is not True:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Explicit confirmation is required before clearing database records.",
         )
+
+    expected_phrase = f"CLEAR {payload.scope.upper()}"
+    if payload.confirmation_phrase.strip() != expected_phrase:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Confirmation phrase must match '{expected_phrase}'.",
+        )
+
+    _verify_admin_password_or_raise(
+        db,
+        admin=admin,
+        password=payload.admin_password,
+        action="db_clear",
+        target=f"scope:{payload.scope}",
+        request=request,
+    )
 
     deleted_counts: dict[str, int] = {}
 
@@ -823,6 +1098,15 @@ def clear_database_scope(
 
     db.commit()
     ensure_default_categories(db)
+    _write_audit_log(
+        db,
+        admin=admin,
+        action="db_clear",
+        target=f"scope:{payload.scope}",
+        details={"deleted_counts": deleted_counts},
+        status_val="success",
+        client_ip=_client_ip(request),
+    )
 
     return DbClearResponse(
         scope=payload.scope,

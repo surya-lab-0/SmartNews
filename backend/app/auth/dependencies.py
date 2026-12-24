@@ -128,3 +128,15 @@ def get_current_admin_csrf(
             detail="Administrator access is required.",
         )
     return subscriber
+
+
+def get_current_admin_session_csrf(
+    session_and_sub: tuple[AuthSession, Subscriber] = Depends(verify_csrf_token),
+) -> tuple[AuthSession, Subscriber]:
+    auth_session, subscriber = session_and_sub
+    if not subscriber.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator access is required.",
+        )
+    return auth_session, subscriber

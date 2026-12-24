@@ -29,7 +29,6 @@ export default function SignIn() {
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
   const [resending, setResending] = useState(false);
   const [resendMessage, setResendMessage] = useState('');
-  const [forgotPasswordNotice, setForgotPasswordNotice] = useState(false);
 
   const isSubmittingRef = useRef(false);
   const emailRef = useRef(null);
@@ -226,24 +225,13 @@ export default function SignIn() {
                 <span>Remember me</span>
               </label>
 
-              <button
-                type="button"
-                onClick={() => setForgotPasswordNotice((prev) => !prev)}
+              <Link
+                to="/forgot-password"
                 className="font-medium text-blue-700 hover:text-blue-900 hover:underline"
               >
                 Forgot password?
-              </button>
+              </Link>
             </div>
-
-            {forgotPasswordNotice && (
-              <div
-                role="status"
-                className="rounded-lg border border-stone-200 bg-stone-50 p-3 text-xs leading-relaxed text-slate-600"
-              >
-                If you cannot access your password, please contact your Auvyrix
-                administrator or re-register if your account is not yet verified.
-              </div>
-            )}
 
             <button
               type="submit"

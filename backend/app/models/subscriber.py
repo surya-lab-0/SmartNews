@@ -39,6 +39,9 @@ class Subscriber(Base):
     verification_tokens: Mapped[list["EmailVerificationToken"]] = relationship(
         back_populates="subscriber", cascade="all, delete-orphan"
     )
+    password_reset_tokens: Mapped[list["PasswordResetToken"]] = relationship(
+        back_populates="subscriber", cascade="all, delete-orphan"
+    )
     email_delivery_logs: Mapped[list["EmailDeliveryLog"]] = relationship(
         back_populates="subscriber", cascade="all, delete-orphan"
     )

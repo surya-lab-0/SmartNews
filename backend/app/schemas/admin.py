@@ -224,6 +224,8 @@ class DbTableRowsResponse(BaseModel):
 class DbClearRequest(BaseModel):
     scope: str = Field(pattern="^(articles|logs|subscribers|all)$")
     confirm: bool
+    confirmation_phrase: str = Field(min_length=1, max_length=64)
+    admin_password: str = Field(min_length=1, max_length=128)
 
 
 class DbClearResponse(BaseModel):
@@ -234,6 +236,25 @@ class DbClearResponse(BaseModel):
 
 class NewsletterDispatchRequest(BaseModel):
     frequency: str = Field(default="daily", pattern="^(daily|weekly|monthly)$")
+    admin_password: str = Field(min_length=1, max_length=128)
+
+
+class NewsletterRecipientPreviewResponse(BaseModel):
+    frequency: str
+    recipient_count: int
+    active_subscribers_total: int
+    period_start: datetime
+    period_end: datetime
+
+
+class AdminReauthRequest(BaseModel):
+    admin_password: str = Field(min_length=1, max_length=128)
+
+
+class AdminReauthResponse(BaseModel):
+    reauth_valid_seconds: int
+    expires_at: datetime
+    message: str
 
 
 class NewsletterDispatchResponse(BaseModel):

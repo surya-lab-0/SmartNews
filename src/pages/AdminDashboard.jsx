@@ -32,7 +32,9 @@ import {
   getDatabaseTableRows,
   getFeedCollectionLogs,
   getInspectableArticles,
+  getNewsletterRecipientPreview,
   getSelectionLogs,
+  reauthenticateAdmin,
   verifyFullPipeline,
 } from '../services/adminService';
 import { resendVerification } from '../services/subscriptionService';
@@ -62,9 +64,19 @@ export default function AdminDashboard() {
   const [tableData, setTableData] = useState(null);
   const [rawJsonMode, setRawJsonMode] = useState(false);
   const [pendingClearScope, setPendingClearScope] = useState('');
+  const [clearConfirmationPhrase, setClearConfirmationPhrase] = useState('');
+  const [clearAdminPassword, setClearAdminPassword] = useState('');
   const [clearingDb, setClearingDb] = useState(false);
+
   const [dispatchFrequency, setDispatchFrequency] = useState('daily');
+  const [dispatchPreview, setDispatchPreview] = useState(null);
+  const [showDispatchConfirm, setShowDispatchConfirm] = useState(false);
+  const [dispatchAdminPassword, setDispatchAdminPassword] = useState('');
   const [dispatchingNewsletters, setDispatchingNewsletters] = useState(false);
+
+  const [rowReauthExpiresAt, setRowReauthExpiresAt] = useState(null);
+  const [pendingRowDelete, setPendingRowDelete] = useState(null);
+  const [rowDeletePassword, setRowDeletePassword] = useState('');
   const [activeTab, setActiveTab] = useState('collection');
 
   const [loadingData, setLoadingData] = useState(false);
@@ -141,6 +153,14 @@ export default function AdminDashboard() {
     }
   }, [activeTab, selectedTable, isAuthenticated, isAdmin, loadTableRows]);
 
+  useEffect(() => {
+    if (!authLoading && isAuthenticated && isAdmin) {
+      getNewsletterRecipientPreview(dispatchFrequency)
+        .then((res) => setDispatchPreview(res))
+        .catch(() => setDispatchPreview(null));
+    }
+  }, [dispatchFrequency, authLoading, isAuthenticated, isAdmin]);
+
   const handleVerifyPipeline = async () => {
     if (verifyingPipeline) return;
     setVerifyingPipeline(true);
@@ -169,24 +189,66 @@ export default function AdminDashboard() {
   const handleDeleteRow = async (tableName, rowId) => {
     setStatusMessage('');
     setErrorMessage('');
+    const reauthValid =
+      rowReauthExpiresAt && new Date(rowReauthExpiresAt).getTime() > Date.now();
+    if (!reauthValid) {
+      setPendingRowDelete({ tableName, rowId });
+      setRowDeletePassword('');
+      return;
+    }
     try {
       const res = await deleteDatabaseRow(tableName, rowId);
       setStatusMessage(res?.message || `Deleted row #${rowId}.`);
       await Promise.all([loadDashboardData(), loadTableRows(tableName)]);
     } catch (err) {
-      setErrorMessage(err?.message || 'Unable to delete database row.');
+      if (err?.status === 403) {
+        setRowReauthExpiresAt(null);
+        setPendingRowDelete({ tableName, rowId });
+      } else {
+        setErrorMessage(err?.message || 'Unable to delete database row.');
+      }
     }
   };
 
-  const handleConfirmClearDb = async () => {
+  const handleConfirmRowDeleteWithPassword = async (event) => {
+    event.preventDefault();
+    if (!pendingRowDelete || !rowDeletePassword) return;
+    setStatusMessage('');
+    setErrorMessage('');
+    try {
+      const reauthRes = await reauthenticateAdmin(rowDeletePassword);
+      setRowReauthExpiresAt(reauthRes?.expires_at || null);
+      const res = await deleteDatabaseRow(
+        pendingRowDelete.tableName,
+        pendingRowDelete.rowId,
+        rowDeletePassword
+      );
+      setStatusMessage(res?.message || `Deleted row #${pendingRowDelete.rowId}.`);
+      const targetTable = pendingRowDelete.tableName;
+      setPendingRowDelete(null);
+      setRowDeletePassword('');
+      await Promise.all([loadDashboardData(), loadTableRows(targetTable)]);
+    } catch (err) {
+      setErrorMessage(err?.message || 'Administrator password verification failed.');
+    }
+  };
+
+  const handleConfirmClearDb = async (event) => {
+    event.preventDefault();
     if (!pendingClearScope || clearingDb) return;
     setClearingDb(true);
     setStatusMessage('');
     setErrorMessage('');
     try {
-      const res = await clearDatabaseScope(pendingClearScope);
+      const res = await clearDatabaseScope({
+        scope: pendingClearScope,
+        confirmationPhrase: clearConfirmationPhrase,
+        adminPassword: clearAdminPassword,
+      });
       setStatusMessage(res?.message || 'Database cleared.');
       setPendingClearScope('');
+      setClearConfirmationPhrase('');
+      setClearAdminPassword('');
       await Promise.all([loadDashboardData(), loadTableRows(selectedTable)]);
     } catch (err) {
       setErrorMessage(err?.message || 'Unable to clear database.');
@@ -195,14 +257,24 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleDispatchSubscribers = async () => {
+  const handleDispatchSubscribers = async (event) => {
+    event.preventDefault();
     if (dispatchingNewsletters) return;
+    if (!dispatchAdminPassword) {
+      setErrorMessage('Please enter your administrator password to confirm dispatch.');
+      return;
+    }
     setDispatchingNewsletters(true);
     setStatusMessage('');
     setErrorMessage('');
     try {
-      const res = await dispatchNewslettersToSubscribers(dispatchFrequency);
+      const res = await dispatchNewslettersToSubscribers({
+        frequency: dispatchFrequency,
+        adminPassword: dispatchAdminPassword,
+      });
       setStatusMessage(res?.message || 'Subscriber newsletters processed.');
+      setShowDispatchConfirm(false);
+      setDispatchAdminPassword('');
       await loadDashboardData();
     } catch (err) {
       setErrorMessage(err?.message || 'Unable to send subscriber newsletters.');
@@ -631,60 +703,101 @@ export default function AdminDashboard() {
             {/* Send Newsletters to Verified Subscribers */}
             <section
               aria-labelledby="dispatch-subscribers-heading"
-              className="flex flex-col justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center"
+              className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-xs"
             >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <Send className="h-4 w-4 text-blue-700" aria-hidden="true" />
-                  <h2
-                    id="dispatch-subscribers-heading"
-                    className="font-serif text-lg font-semibold text-slate-900"
-                  >
-                    Send News to Subscribers
-                  </h2>
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Send className="h-4 w-4 text-blue-700" aria-hidden="true" />
+                    <h2
+                      id="dispatch-subscribers-heading"
+                      className="font-serif text-lg font-semibold text-slate-900"
+                    >
+                      Send News to Subscribers
+                    </h2>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    Frequency: <strong className="capitalize">{dispatchFrequency}</strong> &middot;{' '}
+                    Exact eligible recipients:{' '}
+                    <strong>{dispatchPreview?.recipient_count ?? '—'}</strong> (of{' '}
+                    {stats.active_subscribers} verified active total).
+                  </p>
                 </div>
-                <p className="text-xs text-slate-600">
-                  Sends personalized highlights to{' '}
-                  <strong>{stats.active_subscribers} verified active</strong>{' '}
-                  subscriber(s). Unverified (
-                  {Math.max(0, stats.total_subscribers - stats.verified_subscribers)}
-                  ) or inactive subscribers are skipped until verified.
-                </p>
+
+                <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                  <select
+                    value={dispatchFrequency}
+                    onChange={(e) => {
+                      setDispatchFrequency(e.target.value);
+                      setShowDispatchConfirm(false);
+                    }}
+                    disabled={dispatchingNewsletters}
+                    aria-label="Subscriber newsletter frequency"
+                    className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-blue-700 focus:ring-2 focus:ring-blue-100 focus:outline-none"
+                  >
+                    <option value="daily">Daily Subscribers</option>
+                    <option value="weekly">Weekly Subscribers</option>
+                    <option value="monthly">Monthly Subscribers</option>
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDispatchConfirm((prev) => !prev);
+                      setDispatchAdminPassword('');
+                    }}
+                    disabled={dispatchingNewsletters || !stats.smtp?.configured}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#132238] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Send className="h-4 w-4" aria-hidden="true" />
+                    <span>Send to Subscribers</span>
+                  </button>
+                </div>
               </div>
 
-              <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-                <select
-                  value={dispatchFrequency}
-                  onChange={(e) => setDispatchFrequency(e.target.value)}
-                  disabled={dispatchingNewsletters}
-                  aria-label="Subscriber newsletter frequency"
-                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-blue-700 focus:ring-2 focus:ring-blue-100 focus:outline-none"
+              {showDispatchConfirm && (
+                <form
+                  onSubmit={handleDispatchSubscribers}
+                  className="flex flex-col justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-end"
                 >
-                  <option value="daily">Daily Subscribers</option>
-                  <option value="weekly">Weekly Subscribers</option>
-                  <option value="monthly">Monthly Subscribers</option>
-                </select>
-
-                <button
-                  type="button"
-                  onClick={handleDispatchSubscribers}
-                  disabled={dispatchingNewsletters || !stats.smtp?.configured}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#132238] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {dispatchingNewsletters ? (
-                    <LoadingIndicator
-                      inline
-                      size="sm"
-                      label="Sending to Subscribers..."
+                  <div className="flex-1 space-y-2">
+                    <p className="text-xs font-semibold text-amber-950">
+                      Confirm sending the <span className="uppercase">{dispatchFrequency}</span>{' '}
+                      edition to {dispatchPreview?.recipient_count ?? 0} verified subscriber(s). Sent
+                      emails cannot be recalled.
+                    </p>
+                    <input
+                      type="password"
+                      value={dispatchAdminPassword}
+                      onChange={(e) => setDispatchAdminPassword(e.target.value)}
+                      placeholder="Re-enter administrator password"
+                      required
+                      disabled={dispatchingNewsletters}
+                      className="w-full max-w-sm rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-700 focus:outline-none"
                     />
-                  ) : (
-                    <>
-                      <Send className="h-4 w-4" aria-hidden="true" />
-                      <span>Send to Subscribers</span>
-                    </>
-                  )}
-                </button>
-              </div>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <button
+                      type="button"
+                      disabled={dispatchingNewsletters}
+                      onClick={() => {
+                        setShowDispatchConfirm(false);
+                        setDispatchAdminPassword('');
+                      }}
+                      className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-stone-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={dispatchingNewsletters}
+                      className="rounded-lg bg-[#132238] px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                    >
+                      {dispatchingNewsletters ? 'Sending...' : 'Confirm & Send'}
+                    </button>
+                  </div>
+                </form>
+              )}
             </section>
 
             {/* Category Breakdown */}
@@ -1393,36 +1506,98 @@ export default function AdminDashboard() {
 
                 {/* Confirmation Bar for Destructive Clear */}
                 {pendingClearScope && (
-                  <div
+                  <form
+                    onSubmit={handleConfirmClearDb}
                     role="alertdialog"
                     aria-label="Confirm database clear"
-                    className="flex flex-col justify-between gap-3 rounded-xl border border-red-300 bg-red-50 p-4 sm:flex-row sm:items-center"
+                    className="space-y-3 rounded-xl border border-red-300 bg-red-50 p-4"
                   >
                     <p className="text-xs font-medium text-red-900">
-                      Confirm clearing scope{' '}
-                      <strong className="uppercase">{pendingClearScope}</strong>?
-                      Your signed-in admin account and default categories are
-                      preserved, and this action cannot be undone.
+                      To clear scope <strong className="uppercase">{pendingClearScope}</strong>,
+                      type <code>CLEAR {pendingClearScope.toUpperCase()}</code> and re-enter your
+                      administrator password. Disabled in production unless{' '}
+                      <code>ALLOW_ADMIN_DB_CLEAR=true</code>.
                     </p>
-                    <div className="flex shrink-0 gap-2">
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        type="text"
+                        value={clearConfirmationPhrase}
+                        onChange={(e) => setClearConfirmationPhrase(e.target.value)}
+                        placeholder={`Type CLEAR ${pendingClearScope.toUpperCase()}`}
+                        required
+                        disabled={clearingDb}
+                        className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-red-600 focus:outline-none"
+                      />
+                      <input
+                        type="password"
+                        value={clearAdminPassword}
+                        onChange={(e) => setClearAdminPassword(e.target.value)}
+                        placeholder="Administrator password"
+                        required
+                        disabled={clearingDb}
+                        className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-red-600 focus:outline-none"
+                      />
                       <button
                         type="button"
-                        onClick={() => setPendingClearScope('')}
+                        onClick={() => {
+                          setPendingClearScope('');
+                          setClearConfirmationPhrase('');
+                          setClearAdminPassword('');
+                        }}
                         disabled={clearingDb}
                         className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-stone-50"
                       >
                         Cancel
                       </button>
                       <button
-                        type="button"
-                        onClick={handleConfirmClearDb}
+                        type="submit"
                         disabled={clearingDb}
                         className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-60"
                       >
                         {clearingDb ? 'Clearing...' : 'Confirm Delete'}
                       </button>
                     </div>
-                  </div>
+                  </form>
+                )}
+
+                {pendingRowDelete && (
+                  <form
+                    onSubmit={handleConfirmRowDeleteWithPassword}
+                    role="alertdialog"
+                    aria-label="Verify password for row deletion"
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center"
+                  >
+                    <p className="text-xs font-medium text-amber-950">
+                      Re-enter administrator password to delete record #{pendingRowDelete.rowId} from{' '}
+                      <strong>{pendingRowDelete.tableName}</strong> (valid for 5 minutes):
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        type="password"
+                        value={rowDeletePassword}
+                        onChange={(e) => setRowDeletePassword(e.target.value)}
+                        placeholder="Administrator password"
+                        required
+                        className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-blue-700 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPendingRowDelete(null);
+                          setRowDeletePassword('');
+                        }}
+                        className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-stone-50"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800"
+                      >
+                        Verify &amp; Delete
+                      </button>
+                    </div>
+                  </form>
                 )}
 
                 {/* Table Selector Pills & View Mode Toggle */}

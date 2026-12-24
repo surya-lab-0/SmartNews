@@ -238,3 +238,29 @@ rm -f /path/to/smartnews.db-wal /path/to/smartnews.db-shm
 ```
 
 Restart the backend and confirm `/api/v1/health` reports `database: "connected"`.
+
+---
+
+## 10. Neon PostgreSQL Backup & Restore
+
+### Check Point-in-Time Recovery (PITR) Retention in Neon Console
+1. Open the **Neon Console** -> select your project -> **Settings -> Storage** (or **Branches / Restore**) to check the exact history retention window available on your current plan.
+
+### Take a Manual Non-Pooled `pg_dump` Backup
+Always take a fresh backup before running any production migration:
+
+```bash
+cd backend
+DIRECT_DATABASE_URL="postgresql://user:pass@ep-host.ap-southeast-1.aws.neon.tech/neondb?sslmode=require" \
+  .venv/bin/python -m app.jobs.backup_neon
+```
+
+- Backups are written to `backend/backups/` (`gitignored`, never commit dumps or credentials).
+- `backup_neon` automatically strips `-pooler.` from Neon hostnames if `DIRECT_DATABASE_URL` is omitted and `DATABASE_URL` is used.
+
+### Test Restore on a Separate Neon Branch or Local PostgreSQL (Never Overwrite Production Directly)
+```bash
+pg_restore --clean --if-exists --no-owner --no-acl \
+  --dbname="postgresql://user:pass@<SEPARATE_BRANCH_OR_LOCAL_PG_HOST>/neondb?sslmode=require" \
+  backend/backups/auvyrix-neon-YYYYMMDD-HHMMSS.dump
+```

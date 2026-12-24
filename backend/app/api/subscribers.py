@@ -1,17 +1,18 @@
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_verified_subscriber, verify_csrf_token
-from app.auth.rate_limiter import rate_limit_dependency
+from app.auth.rate_limiter import enforce_rate_limit, rate_limit_dependency
 from app.config import get_settings
 from app.database.session import get_db
 from app.models.auth import AuthSession
 from app.models.subscriber import Subscriber
 from app.schemas.auth import MessageResponse
 from app.schemas.subscriber import (
+    DeleteAccountRequest,
     PreferencesResponse,
     RegisterRequest,
     RegisterResponse,
@@ -160,13 +161,6 @@ def preview_unsubscribe(
     return UnsubscribeInfoResponse(**info)
 
 
-@router.get("/verify")
-def redirect_verify_to_frontend(token: str = Query(..., min_length=1, max_length=512)):
-    settings = get_settings()
-    target = f"{settings.frontend_url.rstrip('/')}/verify-email?token={quote(token)}"
-    return RedirectResponse(url=target, status_code=status.HTTP_302_FOUND)
-
-
 @router.post("/unsubscribe", response_model=MessageResponse)
 def confirm_unsubscribe(
     payload: UnsubscribeRequest,
@@ -174,3 +168,29 @@ def confirm_unsubscribe(
 ):
     result = SubscriberService().confirm_unsubscribe(db, payload.token)
     return MessageResponse(message=result["message"])
+
+
+@router.post(
+    "/delete-account",
+    response_model=MessageResponse,
+    dependencies=[Depends(rate_limit_dependency("delete_account_ip", max_requests=10, window_seconds=300))],
+)
+def delete_my_account(
+    payload: DeleteAccountRequest,
+    response: Response,
+    session_and_sub: tuple[AuthSession, Subscriber] = Depends(verify_csrf_token),
+    db: Session = Depends(get_db),
+):
+    _, subscriber = session_and_sub
+    enforce_rate_limit("delete_account_sub", str(subscriber.id), max_requests=5, window_seconds=300)
+    SubscriberService().delete_subscriber_account(
+        db,
+        subscriber=subscriber,
+        password=payload.password,
+    )
+    settings = get_settings()
+    response.delete_cookie(key=settings.session_cookie_name, path="/")
+    response.delete_cookie(key=settings.csrf_cookie_name, path="/")
+    return MessageResponse(
+        message="Your account and personal subscriber data have been permanently deleted."
+    )

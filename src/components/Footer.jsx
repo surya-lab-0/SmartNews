@@ -109,7 +109,7 @@ export default function Footer() {
                   onClick={(e) => handleLinkClick(e, '/privacy')}
                   className="transition-colors hover:text-blue-700"
                 >
-                  Privacy Policy (Placeholder)
+                  Privacy Policy
                 </Link>
               </li>
               <li>
@@ -118,7 +118,7 @@ export default function Footer() {
                   onClick={(e) => handleLinkClick(e, '/terms')}
                   className="transition-colors hover:text-blue-700"
                 >
-                  Terms &amp; Conditions (Placeholder)
+                  Terms &amp; Conditions
                 </Link>
               </li>
               <li>
@@ -127,7 +127,7 @@ export default function Footer() {
                   onClick={(e) => handleLinkClick(e, '/contact')}
                   className="transition-colors hover:text-blue-700"
                 >
-                  Contact (Placeholder)
+                  Contact
                 </Link>
               </li>
             </ul>

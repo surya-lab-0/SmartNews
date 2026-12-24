@@ -14,7 +14,8 @@ from app.auth.security import (
 )
 from app.config import get_settings
 from app.database.seed import ensure_default_categories
-from app.models.auth import AuthSession, EmailVerificationToken
+from app.models.auth import AuthSession, EmailVerificationToken, PasswordResetToken
+from app.models.logs import EmailDeliveryLog, NewsletterLog, NewsletterSelectionLog
 from app.models.subscriber import (
     Subscriber,
     SubscriberDeliverySetting,
@@ -398,3 +399,146 @@ class SubscriberService:
         settings = get_settings()
         token = create_unsubscribe_token(subscriber_id)
         return f"{settings.frontend_url.rstrip('/')}/unsubscribe?token={token}"
+
+    def request_password_reset(self, db: Session, email: str) -> bool:
+        subscriber = (
+            db.query(Subscriber)
+            .filter(Subscriber.email == email.strip().lower())
+            .first()
+        )
+        if not subscriber or not subscriber.is_verified or not subscriber.is_active:
+            return False
+
+        now = datetime.now(timezone.utc)
+        (
+            db.query(PasswordResetToken)
+            .filter(
+                PasswordResetToken.subscriber_id == subscriber.id,
+                PasswordResetToken.used_at.is_(None),
+            )
+            .update({"used_at": now})
+        )
+
+        raw_token = generate_token(32)
+        expire_minutes = max(1, self.settings.password_reset_token_expire_minutes)
+        db.add(
+            PasswordResetToken(
+                subscriber_id=subscriber.id,
+                token_hash=hash_token(raw_token),
+                expires_at=now + timedelta(minutes=expire_minutes),
+            )
+        )
+        db.commit()
+
+        reset_url = f"{self.settings.frontend_url.rstrip('/')}/reset-password?token={raw_token}"
+        send_result = self.email_service.send_password_reset_email(
+            to_email=subscriber.email,
+            full_name=subscriber.full_name,
+            reset_url=reset_url,
+            expire_minutes=expire_minutes,
+        )
+        return send_result.accepted
+
+    def confirm_password_reset(
+        self,
+        db: Session,
+        *,
+        raw_token: str,
+        new_password: str,
+    ) -> Subscriber:
+        token_hash = hash_token(raw_token.strip())
+        record = (
+            db.query(PasswordResetToken)
+            .filter(PasswordResetToken.token_hash == token_hash)
+            .first()
+        )
+        if not record:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Password reset link is invalid.",
+            )
+        if record.used_at is not None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="This password reset link has already been used.",
+            )
+
+        now = datetime.now(timezone.utc)
+        if _as_utc(record.expires_at) <= now:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="This password reset link has expired. Please request a new one.",
+            )
+
+        subscriber = db.get(Subscriber, record.subscriber_id)
+        if not subscriber or not subscriber.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Account is inactive or unavailable.",
+            )
+
+        record.used_at = now
+        subscriber.password_hash = hash_password(new_password)
+        subscriber.updated_at = now
+
+        # Invalidate all existing sessions across devices after password reset
+        (
+            db.query(AuthSession)
+            .filter(
+                AuthSession.subscriber_id == subscriber.id,
+                AuthSession.revoked_at.is_(None),
+            )
+            .update({"revoked_at": now})
+        )
+        db.commit()
+        db.refresh(subscriber)
+        return subscriber
+
+    def delete_subscriber_account(
+        self,
+        db: Session,
+        *,
+        subscriber: Subscriber,
+        password: str,
+    ) -> None:
+        if subscriber.is_admin:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Administrator accounts cannot be self-deleted from subscriber preferences.",
+            )
+        if not verify_password(password, subscriber.password_hash):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Incorrect password. Account deletion cancelled.",
+            )
+
+        sub_id = subscriber.id
+        # Permanently remove all subscriber-linked logs (including potential SMTP error text), tokens, sessions, and prefs
+        db.query(NewsletterSelectionLog).filter(
+            NewsletterSelectionLog.subscriber_id == sub_id
+        ).delete(synchronize_session=False)
+        db.query(EmailDeliveryLog).filter(
+            EmailDeliveryLog.subscriber_id == sub_id
+        ).delete(synchronize_session=False)
+        db.query(NewsletterLog).filter(
+            NewsletterLog.subscriber_id == sub_id
+        ).delete(synchronize_session=False)
+        db.query(EmailVerificationToken).filter(
+            EmailVerificationToken.subscriber_id == sub_id
+        ).delete(synchronize_session=False)
+        db.query(PasswordResetToken).filter(
+            PasswordResetToken.subscriber_id == sub_id
+        ).delete(synchronize_session=False)
+        db.query(AuthSession).filter(
+            AuthSession.subscriber_id == sub_id
+        ).delete(synchronize_session=False)
+        db.query(SubscriberPreference).filter(
+            SubscriberPreference.subscriber_id == sub_id
+        ).delete(synchronize_session=False)
+        db.query(SubscriberDeliverySetting).filter(
+            SubscriberDeliverySetting.subscriber_id == sub_id
+        ).delete(synchronize_session=False)
+        db.query(Subscriber).filter(Subscriber.id == sub_id).delete(
+            synchronize_session=False
+        )
+        db.commit()

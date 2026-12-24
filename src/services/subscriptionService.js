@@ -104,3 +104,27 @@ export async function confirmUnsubscribe(token) {
   const { data } = await apiClient.post('/subscribers/unsubscribe', { token });
   return data;
 }
+
+export async function requestPasswordReset(email) {
+  const { data } = await apiClient.post('/auth/forgot-password', {
+    email: email.trim().toLowerCase(),
+  });
+  return data;
+}
+
+export async function confirmPasswordReset({ token, password, passwordConfirmation }) {
+  const { data } = await apiClient.post('/auth/reset-password', {
+    token,
+    password,
+    password_confirmation: passwordConfirmation,
+  });
+  return data;
+}
+
+export async function deleteSubscriberAccount({ password, confirmPermanentDeletion }) {
+  const { data } = await apiClient.post('/subscribers/delete-account', {
+    password,
+    confirm_permanent_deletion: Boolean(confirmPermanentDeletion),
+  });
+  return data;
+}

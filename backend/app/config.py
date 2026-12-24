@@ -27,6 +27,9 @@ class Settings(BaseSettings):
 
     session_expire_hours: int = 168
     verification_token_expire_hours: int = 24
+    password_reset_token_expire_minutes: int = 45
+    admin_reauth_ttl_seconds: int = 300
+    allow_admin_db_clear: bool = False
     cookie_secure: bool = False
     cookie_samesite: str = "lax"
     session_cookie_name: str = "smartnews_session"

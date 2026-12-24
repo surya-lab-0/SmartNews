@@ -4,9 +4,10 @@ import {
   Lock,
   RotateCcw,
   Save,
+  Trash2,
   User,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import CategorySelector from '../components/CategorySelector';
 import ErrorMessage from '../components/ErrorMessage';
 import FormInput from '../components/FormInput';
@@ -17,6 +18,7 @@ import SuccessNotification from '../components/SuccessNotification';
 import { useAuth } from '../context/AuthContext';
 import { useUnsavedChanges } from '../context/UnsavedChangesContext';
 import {
+  deleteSubscriberAccount,
   getSubscriberPreferences,
   updateSubscriberPreferences,
 } from '../services/subscriptionService';
@@ -39,7 +41,8 @@ const TIMEZONE_OPTIONS = [
 ];
 
 export default function Preferences() {
-  const { isAuthenticated, loading: authLoading, refreshUser } = useAuth();
+  const { isAuthenticated, user, loading: authLoading, refreshUser } = useAuth();
+  const navigate = useNavigate();
 
   const [savedState, setSavedState] = useState(null);
   const [fullName, setFullName] = useState('');
@@ -55,6 +58,12 @@ export default function Preferences() {
   const [isSaving, setIsSaving] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+
+  const [showDeletePanel, setShowDeletePanel] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [confirmPermanentDelete, setConfirmPermanentDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const isSavingRef = useRef(false);
   const { setUnsavedState } = useUnsavedChanges();
@@ -246,6 +255,34 @@ export default function Preferences() {
     } finally {
       isSavingRef.current = false;
       setIsSaving(false);
+    }
+  };
+
+  const handleDeleteAccount = async (event) => {
+    event.preventDefault();
+    if (isDeleting) return;
+    setDeleteError('');
+    if (!deletePassword) {
+      setDeleteError('Please re-enter your current password to confirm account deletion.');
+      return;
+    }
+    if (!confirmPermanentDelete) {
+      setDeleteError('Please confirm that you understand account deletion is permanent.');
+      return;
+    }
+    setIsDeleting(true);
+    try {
+      const res = await deleteSubscriberAccount({
+        password: deletePassword,
+        confirmPermanentDeletion: true,
+      });
+      setUnsavedState({ dirty: false });
+      await refreshUser();
+      navigate('/', { state: { accountDeletedMessage: res?.message } });
+    } catch (err) {
+      setDeleteError(err?.message || 'Unable to delete account. Please check your password.');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -508,6 +545,101 @@ export default function Preferences() {
             </div>
           </form>
         ) : null}
+
+        {isAuthenticated && savedState && !loadingPrefs && !user?.is_admin && (
+          <section
+            aria-labelledby="delete-account-heading"
+            className="mt-8 rounded-2xl border border-red-200 bg-white p-6 shadow-xs sm:p-8"
+          >
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <h2
+                  id="delete-account-heading"
+                  className="font-serif text-xl font-semibold text-red-900"
+                >
+                  Delete My Account
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Unsubscribing stops newsletter emails while keeping your deactivated record.
+                  Deleting your account permanently removes your profile, preferences, tokens,
+                  sessions, and subscriber email logs.
+                </p>
+              </div>
+              {!showDeletePanel && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDeletePanel(true);
+                    setDeleteError('');
+                  }}
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm font-semibold text-red-800 transition-colors hover:bg-red-100"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  <span>Delete my account</span>
+                </button>
+              )}
+            </div>
+
+            {showDeletePanel && (
+              <form onSubmit={handleDeleteAccount} className="mt-6 space-y-4 border-t border-red-100 pt-5">
+                {deleteError && (
+                  <ErrorMessage title="Account Deletion Error" message={deleteError} />
+                )}
+
+                <FormInput
+                  id="delete-account-password"
+                  name="deletePassword"
+                  label="Re-enter Your Password"
+                  type="password"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  placeholder="Enter your current password"
+                  autoComplete="current-password"
+                  required
+                  disabled={isDeleting}
+                />
+
+                <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={confirmPermanentDelete}
+                    disabled={isDeleting}
+                    onChange={(e) => setConfirmPermanentDelete(e.target.checked)}
+                    className="mt-1 h-4 w-4 rounded border-red-300 text-red-700 focus:ring-red-600"
+                  />
+                  <span>
+                    I understand this action is permanent, deletes my subscriber profile and
+                    personal delivery history, signs out all sessions, and cannot be undone.
+                  </span>
+                </label>
+
+                <div className="flex flex-wrap gap-3 pt-2">
+                  <button
+                    type="submit"
+                    disabled={isDeleting}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-800 disabled:opacity-60"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    <span>{isDeleting ? 'Deleting Account...' : 'Permanently Delete Account'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isDeleting}
+                    onClick={() => {
+                      setShowDeletePanel(false);
+                      setDeletePassword('');
+                      setConfirmPermanentDelete(false);
+                      setDeleteError('');
+                    }}
+                    className="rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-stone-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );

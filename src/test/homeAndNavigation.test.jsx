@@ -98,9 +98,10 @@ describe('Homepage, Navigation, Responsive UI & Routing', () => {
     expect(categoryGrid).toHaveClass('grid-cols-1', 'sm:grid-cols-2', 'lg:grid-cols-3');
 
     const footer = screen.getByRole('contentinfo');
-    expect(within(footer).getByText(/Privacy Policy \(Placeholder\)/i)).toBeInTheDocument();
-    expect(within(footer).getByText(/Terms & Conditions \(Placeholder\)/i)).toBeInTheDocument();
-    expect(within(footer).getByText(/Contact \(Placeholder\)/i)).toBeInTheDocument();
+    expect(within(footer).getByRole('link', { name: 'Privacy Policy' })).toBeInTheDocument();
+    expect(within(footer).getByRole('link', { name: 'Terms & Conditions' })).toBeInTheDocument();
+    expect(within(footer).getByRole('link', { name: 'Contact' })).toBeInTheDocument();
+    expect(within(footer).queryByText(/Placeholder/i)).not.toBeInTheDocument();
   });
 
   it('navigates across pages from the primary navigation bar', async () => {

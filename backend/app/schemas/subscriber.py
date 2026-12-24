@@ -187,3 +187,15 @@ class UnsubscribeInfoResponse(BaseModel):
 
 class UnsubscribeRequest(BaseModel):
     token: str = Field(min_length=10, max_length=512)
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+    confirm_permanent_deletion: bool
+
+    @field_validator("confirm_permanent_deletion")
+    @classmethod
+    def validate_confirm(cls, value: bool) -> bool:
+        if value is not True:
+            raise ValueError("Explicit permanent deletion confirmation is required.")
+        return value

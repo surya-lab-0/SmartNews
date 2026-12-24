@@ -206,24 +206,53 @@ def test_news_endpoints_and_admin_access_control(client, db_session):
 
     del_row = client.delete(
         f"/api/v1/admin/db/rows/articles/{first_art_id}",
-        headers={"X-CSRF-Token": csrf},
+        headers={
+            "X-CSRF-Token": csrf,
+            "X-Admin-Password": "Password123",
+        },
     )
     assert del_row.status_code == 200
 
     dispatch_resp = client.post(
         "/api/v1/admin/newsletter/dispatch",
         headers={"X-CSRF-Token": csrf},
-        json={"frequency": "daily"},
+        json={"frequency": "daily", "admin_password": "Password123"},
     )
     assert dispatch_resp.status_code == 200
     assert dispatch_resp.json()["frequency"] == "daily"
 
-    clear_resp = client.post(
+    # db/clear is disabled by default unless ALLOW_ADMIN_DB_CLEAR=true
+    blocked_clear = client.post(
         "/api/v1/admin/db/clear",
         headers={"X-CSRF-Token": csrf},
-        json={"scope": "all", "confirm": True},
+        json={
+            "scope": "all",
+            "confirm": True,
+            "confirmation_phrase": "CLEAR ALL",
+            "admin_password": "Password123",
+        },
     )
-    assert clear_resp.status_code == 200
+    assert blocked_clear.status_code == 403
+
+    from app.config import get_settings
+
+    settings = get_settings()
+    orig_allow_clear = settings.allow_admin_db_clear
+    settings.allow_admin_db_clear = True
+    try:
+        clear_resp = client.post(
+            "/api/v1/admin/db/clear",
+            headers={"X-CSRF-Token": csrf},
+            json={
+                "scope": "all",
+                "confirm": True,
+                "confirmation_phrase": "CLEAR ALL",
+                "admin_password": "Password123",
+            },
+        )
+        assert clear_resp.status_code == 200
+    finally:
+        settings.allow_admin_db_clear = orig_allow_clear
     assert db_session.query(Article).count() == 0
     # Signed-in admin must be preserved
     assert db_session.query(Subscriber).filter(Subscriber.email == "admin@example.com").count() == 1

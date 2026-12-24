@@ -160,6 +160,33 @@ class EmailService:
             text_body=text_body,
         )
 
+    def send_password_reset_email(
+        self,
+        *,
+        to_email: str,
+        full_name: str,
+        reset_url: str,
+        expire_minutes: int,
+    ) -> EmailSendResult:
+        html_body = self.render_template(
+            "password_reset_email.html",
+            full_name=full_name,
+            reset_url=reset_url,
+            expire_minutes=expire_minutes,
+        )
+        text_body = (
+            f"Hello {full_name},\n\n"
+            f"Reset your Auvyrix password by visiting:\n{reset_url}\n\n"
+            f"This link expires in {expire_minutes} minutes and can only be used once. "
+            "If you did not request a password reset, you can safely ignore this message.\n"
+        )
+        return self.send_email(
+            to_email=to_email,
+            subject="Reset your Auvyrix password",
+            html_body=html_body,
+            text_body=text_body,
+        )
+
     def render_newsletter_html(
         self,
         *,

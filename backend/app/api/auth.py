@@ -1,15 +1,21 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_subscriber, verify_csrf_token
-from app.auth.rate_limiter import rate_limit_dependency
+from app.auth.rate_limiter import enforce_rate_limit, rate_limit_dependency
 from app.config import get_settings
 from app.database.session import get_db
 from app.models.auth import AuthSession
 from app.models.subscriber import Subscriber
-from app.schemas.auth import AuthUserResponse, LoginRequest, MessageResponse
+from app.schemas.auth import (
+    AuthUserResponse,
+    ForgotPasswordRequest,
+    LoginRequest,
+    MessageResponse,
+    ResetPasswordRequest,
+)
 from app.services.subscriber_service import SubscriberService
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -90,3 +96,43 @@ def logout(
 @router.get("/me", response_model=AuthUserResponse)
 def get_me(subscriber: Subscriber = Depends(get_current_subscriber)):
     return _to_auth_user(subscriber)
+
+
+@router.post(
+    "/forgot-password",
+    response_model=MessageResponse,
+    dependencies=[Depends(rate_limit_dependency("auth_forgot_ip", max_requests=10, window_seconds=300))],
+)
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    enforce_rate_limit("auth_forgot_email", payload.email, max_requests=5, window_seconds=300)
+    SubscriberService().request_password_reset(db, payload.email)
+    return MessageResponse(
+        message="If an active verified account exists for that email address, a password reset link has been sent."
+    )
+
+
+@router.post(
+    "/reset-password",
+    response_model=MessageResponse,
+    dependencies=[Depends(rate_limit_dependency("auth_reset_ip", max_requests=10, window_seconds=300))],
+)
+def reset_password(
+    payload: ResetPasswordRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    settings = get_settings()
+    SubscriberService().confirm_password_reset(
+        db,
+        raw_token=payload.token,
+        new_password=payload.password,
+    )
+    response.delete_cookie(key=settings.session_cookie_name, path="/")
+    response.delete_cookie(key=settings.csrf_cookie_name, path="/")
+    return MessageResponse(
+        message="Your password has been reset and existing sessions have been signed out. Please sign in with your new password."
+    )
