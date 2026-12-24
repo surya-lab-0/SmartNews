@@ -54,11 +54,13 @@ def _ensure_utc(dt: datetime | None) -> datetime | None:
 
 
 PERMANENT_BLOCK_PATTERNS = (
-    "robots.txt",
+    "blocked by robots.txt policy",
     "http 401",
     "http 402",
     "http 403",
     "http 404",
+    "http 405",
+    "405 client error",
     "http 410",
     "http 451",
     "not in approved publisher list",

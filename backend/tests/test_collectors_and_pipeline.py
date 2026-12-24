@@ -179,3 +179,52 @@ def test_unified_pipeline_retains_rss_on_scrape_failure_and_prevents_duplicates(
     second_run = pipeline.run(db_session, enrich_via_scraper=False)
     assert second_run.articles_inserted == 0
     assert db_session.query(Article).count() == 2
+
+
+def test_scraper_handles_405_as_permanent_and_robots_timeout_as_transient():
+    from app.services.news_pipeline import _is_permanent_extraction_block
+
+    session = MagicMock()
+    robots_ok = MagicMock()
+    robots_ok.status_code = 200
+    robots_ok.text = "User-agent: *\nAllow: /"
+
+    block_405 = MagicMock()
+    block_405.status_code = 405
+
+    def side_405(url, **_kwargs):
+        if url.endswith("/robots.txt"):
+            return robots_ok
+        return block_405
+
+    session.get.side_effect = side_405
+    scraper = WebScraper(session=session, resolve_dns=False, delay_seconds=0, max_retries=2)
+    res_405 = scraper.scrape("https://bbc.co.uk/news/blocked-405")
+    assert res_405.extraction_status == "failed"
+    assert res_405.retry_count == 0
+    assert _is_permanent_extraction_block(res_405.error_message) is True
+
+    # Transient timeout fetching robots.txt must NOT permanently blacklist future scrapes
+    flaky_session = MagicMock()
+    ok_html = MagicMock()
+    ok_html.status_code = 200
+    ok_html.headers = {"Content-Type": "text/html"}
+    ok_html.encoding = "utf-8"
+    ok_html.iter_content.return_value = [
+        b"<html><head><title>Recovered</title></head><body><article><p>Clean editorial body paragraph with sufficient length to validate cleanly.</p></article></body></html>"
+    ]
+    ok_html.raise_for_status = MagicMock()
+
+    flaky_session.get.side_effect = [
+        requests.Timeout("robots.txt timed out"),
+        robots_ok,
+        ok_html,
+    ]
+    flaky_scraper = WebScraper(session=flaky_session, resolve_dns=False, delay_seconds=0)
+    first = flaky_scraper.scrape("https://bbc.co.uk/news/recovered-1")
+    assert first.extraction_status == "failed"
+    assert _is_permanent_extraction_block(first.error_message) is False
+
+    second = flaky_scraper.scrape("https://bbc.co.uk/news/recovered-1")
+    assert second.extraction_status == "enriched"
+

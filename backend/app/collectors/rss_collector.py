@@ -37,8 +37,8 @@ DEFAULT_RSS_SOURCES: list[RSSFeedSource] = [
         region="global",
     ),
     RSSFeedSource(
-        name="Ars Technica",
-        url="https://feeds.arstechnica.com/arstechnica/technology-lab",
+        name="The Verge",
+        url="https://www.theverge.com/rss/index.xml",
         category="Technology",
         region="global",
     ),
@@ -49,8 +49,8 @@ DEFAULT_RSS_SOURCES: list[RSSFeedSource] = [
         region="global",
     ),
     RSSFeedSource(
-        name="Google News AI",
-        url="https://news.google.com/rss/search?q=%22artificial+intelligence%22+OR+%22machine+learning%22&hl=en-IN&gl=IN&ceid=IN:en",
+        name="TechCrunch AI",
+        url="https://techcrunch.com/category/artificial-intelligence/feed/",
         category="Artificial Intelligence",
         region="global",
     ),

@@ -39,6 +39,10 @@ DEFAULT_APPROVED_DOMAINS: tuple[str, ...] = (
     "insidehighered.com",
     "nature.com",
     "news.google.com",
+    "techcrunch.com",
+    "theverge.com",
+    "wired.com",
+    "spectrum.ieee.org",
 )
 
 
@@ -181,7 +185,7 @@ def _clean_text(text: str | None) -> str | None:
 
 class WebScraper:
     TRANSIENT_HTTP_STATUSES = {408, 429, 500, 502, 503, 504}
-    PERMANENT_BLOCK_STATUSES = {401, 402, 403, 404, 410, 451}
+    PERMANENT_BLOCK_STATUSES = {401, 402, 403, 404, 405, 410, 451}
 
     def __init__(
         self,
@@ -218,21 +222,21 @@ class WebScraper:
             time.sleep(self.delay_seconds - elapsed)
         self._last_request_ts = time.monotonic()
 
-    def is_allowed_by_robots(self, url: str) -> bool:
+    def _check_robots_policy(self, url: str) -> tuple[bool, str | None]:
         if not self.check_robots:
-            return True
+            return True, None
         parsed = urlparse(url)
         origin = f"{parsed.scheme}://{parsed.netloc}"
         if origin not in self._robots_cache:
             robots_url = f"{origin}/robots.txt"
-            ok, _ = validate_safe_public_url(
+            ok, reason = validate_safe_public_url(
                 robots_url,
                 approved_domains=self.approved_domains,
                 resolve_dns=self.resolve_dns,
             )
             if not ok:
                 self._robots_cache[origin] = None
-                return False
+                return False, reason or "Blocked by robots.txt policy"
 
             rp = RobotFileParser()
             try:
@@ -248,20 +252,25 @@ class WebScraper:
                 elif resp.status_code in (401, 403):
                     # Restricted robots.txt -> do not scrape
                     self._robots_cache[origin] = None
-                    return False
+                    return False, f"Blocked by robots.txt policy (HTTP {resp.status_code})"
                 else:
-                    # 404 or missing robots.txt -> allowed with rate limiting
+                    # 404/405/missing robots.txt -> allowed with rate limiting
                     rp.parse([])
                     self._robots_cache[origin] = rp
-            except Exception:
-                # If robots.txt fails due to transient error, fail safe & skip scraping
-                self._robots_cache[origin] = None
-                return False
+            except Exception as exc:
+                # Do not permanently cache transient network/timeout failures across future attempts
+                return False, f"Transient error checking robots.txt: {exc}"
 
         cached = self._robots_cache[origin]
         if cached is None:
-            return False
-        return cached.can_fetch(USER_AGENT, url)
+            return False, "Blocked by robots.txt policy"
+        if not cached.can_fetch(USER_AGENT, url):
+            return False, "Blocked by robots.txt policy"
+        return True, None
+
+    def is_allowed_by_robots(self, url: str) -> bool:
+        allowed, _reason = self._check_robots_policy(url)
+        return allowed
 
     def _fetch_html_safely(self, start_url: str) -> tuple[str | None, str | None, str | None]:
         """Fetch HTML following only validated safe redirects with a strict byte limit."""
@@ -275,8 +284,9 @@ class WebScraper:
             if not is_safe:
                 return None, None, reason
 
-            if not self.is_allowed_by_robots(current_url):
-                return None, None, "Blocked by robots.txt policy"
+            allowed_robots, robots_reason = self._check_robots_policy(current_url)
+            if not allowed_robots:
+                return None, None, robots_reason or "Blocked by robots.txt policy"
 
             self._respect_rate_limit()
             resp = self.session.get(
