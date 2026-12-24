@@ -20,7 +20,7 @@ services:
       - key: TIMEZONE
         value: Asia/Kolkata
       - key: NEWS_COLLECTION_INTERVAL_MINUTES
-        value: "15"
+        value: "45"
       - key: ENABLE_EMBEDDED_SCHEDULER
         value: "true"
       - key: MISSED_RUN_RECOVERY_ENABLED

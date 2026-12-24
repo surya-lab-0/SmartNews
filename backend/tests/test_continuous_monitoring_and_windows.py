@@ -497,7 +497,7 @@ def test_15_minute_scheduler_and_monitoring_dashboard_api(client, db_session):
     cat_map = ensure_default_categories(db_session)
     sched = build_scheduler()
     jobs = {j.id: j for j in sched.get_jobs()}
-    assert "Every 15m" in jobs["periodic_news_refresh"].name
+    assert "Every 45m" in jobs["periodic_news_refresh"].name
 
     now = datetime.now(timezone.utc)
     _make_article(
@@ -517,7 +517,7 @@ def test_15_minute_scheduler_and_monitoring_dashboard_api(client, db_session):
     assert client.post("/api/v1/auth/login", json={"email": "monadmin@example.com", "password": "Password123"}).status_code == 200
 
     stats = client.get("/api/v1/admin/statistics").json()
-    assert stats["news_collection_interval_minutes"] == 15
+    assert stats["news_collection_interval_minutes"] == 45
     assert stats["articles_last_24h"] >= 1
     assert stats["articles_last_7d"] >= 1
     assert stats["articles_current_month"] >= 1
