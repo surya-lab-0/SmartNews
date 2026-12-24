@@ -123,7 +123,7 @@ def _register_jobs(scheduler, settings, tz: ZoneInfo) -> None:
             timezone=tz,
         ),
         id="daily_article_retention_cleanup",
-        name=f"Daily Two-Day Article Retention Cleanup ({settings.article_cleanup_hour:02d}:{settings.article_cleanup_minute:02d} IST)",
+        name=f"Daily Article Retention Cleanup ({settings.article_cleanup_hour:02d}:{settings.article_cleanup_minute:02d} IST)",
         max_instances=1,
         coalesce=True,
         misfire_grace_time=43200,

@@ -482,10 +482,11 @@ class ArticleRetentionService:
 
         report.duration_ms = int((time.monotonic() - started_monotonic) * 1000)
         logger.info(
-            "Article retention cleanup (%s): inspected=%d younger_48h=%d undated=%d "
+            "Article retention cleanup (%s, window=%dh): inspected=%d within_window=%d undated=%d "
             "protected(daily=%d, weekly=%d, monthly=%d, pending_or_failed=%d, active_gen=%d) "
             "eligible=%d deleted=%d duration=%dms errors=%d",
             "DRY-RUN" if report.dry_run else "EXECUTE",
+            report.retention_hours,
             report.total_articles_inspected,
             report.retained_younger_than_retention,
             report.retained_undated,

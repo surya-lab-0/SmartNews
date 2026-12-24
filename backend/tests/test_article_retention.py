@@ -101,40 +101,45 @@ def test_retention_recent_expired_dry_run_and_idempotency(db_session):
     art_12h = _create_article(db_session, slug="12h", published_at=now_utc - timedelta(hours=12), category_id=tech_id)
     # 2. Published 36 hours ago -> retained
     art_36h = _create_article(db_session, slug="36h", published_at=now_utc - timedelta(hours=36), category_id=tech_id)
-    # 3. Published 50 hours ago and not required by any subscriber -> deleted when executed
-    art_50h = _create_article(db_session, slug="50h", published_at=now_utc - timedelta(hours=50), category_id=tech_id)
+    # 2b. Published 5 days (120h) ago -> retained under default 7-day (168h) retention!
+    art_5d = _create_article(db_session, slug="5d", published_at=now_utc - timedelta(days=5), category_id=tech_id)
+    # 3. Published 8 days (192h) ago and not required by any subscriber -> deleted when executed
+    art_8d = _create_article(db_session, slug="8d", published_at=now_utc - timedelta(days=8), category_id=tech_id)
 
     id_12h = art_12h.id
     id_36h = art_36h.id
-    id_50h = art_50h.id
+    id_5d = art_5d.id
+    id_8d = art_8d.id
 
     svc = ArticleRetentionService()
 
-    # Case 12: Dry-run identifies eligible article without deleting it
+    # Case 12: Dry-run identifies eligible article (>7d) without deleting it or <7d records
     dry_report = svc.run_cleanup(db_session, now_utc=now_utc, dry_run=True)
     assert dry_report.dry_run is True
-    assert dry_report.total_articles_inspected == 3
-    assert dry_report.retained_younger_than_retention == 2
+    assert dry_report.retention_hours == 168
+    assert dry_report.total_articles_inspected == 4
+    assert dry_report.retained_younger_than_retention == 3
     assert dry_report.eligible_for_deletion == 1
     assert dry_report.articles_deleted == 0
     assert dry_report.errors == []
-    assert db_session.get(Article, id_50h) is not None
+    assert db_session.get(Article, id_8d) is not None
 
     # Execute actual deletion
     exec_report = svc.run_cleanup(db_session, now_utc=now_utc, dry_run=False, batch_size=1)
     assert exec_report.dry_run is False
-    assert exec_report.retained_younger_than_retention == 2
+    assert exec_report.retained_younger_than_retention == 3
     assert exec_report.eligible_for_deletion == 1
     assert exec_report.articles_deleted == 1
     assert exec_report.errors == []
     assert db_session.get(Article, id_12h) is not None
     assert db_session.get(Article, id_36h) is not None
-    assert db_session.get(Article, id_50h) is None
+    assert db_session.get(Article, id_5d) is not None
+    assert db_session.get(Article, id_8d) is None
 
     # Case 11: Running cleanup twice is idempotent and error-free
     second_report = svc.run_cleanup(db_session, now_utc=now_utc, dry_run=False)
-    assert second_report.total_articles_inspected == 2
-    assert second_report.retained_younger_than_retention == 2
+    assert second_report.total_articles_inspected == 3
+    assert second_report.retained_younger_than_retention == 3
     assert second_report.eligible_for_deletion == 0
     assert second_report.articles_deleted == 0
     assert second_report.errors == []
@@ -185,7 +190,9 @@ def test_retention_protects_weekly_monthly_and_failed_retries(db_session):
     )
     db_session.commit()
 
-    report = ArticleRetentionService().run_cleanup(db_session, now_utc=now_utc, dry_run=False)
+    report = ArticleRetentionService().run_cleanup(
+        db_session, now_utc=now_utc, retention_hours=48, dry_run=False
+    )
     assert report.protected_by_weekly_newsletter == 1
     assert report.protected_by_monthly_newsletter == 1
     assert report.protected_by_pending_or_failed_deliveries == 1
@@ -205,8 +212,8 @@ def test_retention_deletes_completed_deliveries_and_preserves_all_logs(db_sessio
     daily_sub = _create_subscriber(db_session, email="done-daily@example.com", frequency="daily", category_ids=[tech_id])
     weekly_sub = _create_subscriber(db_session, email="done-weekly@example.com", frequency="weekly", category_ids=[tech_id])
 
-    art_4d_done = _create_article(
-        db_session, slug="4d-completed", published_at=now_utc - timedelta(days=4), category_id=tech_id
+    art_9d_done = _create_article(
+        db_session, slug="9d-completed", published_at=now_utc - timedelta(days=9), category_id=tech_id
     )
 
     # Mark last closed weekly period completed for weekly_sub (Dec 14..Dec 21 covers Dec 20!)
@@ -235,8 +242,8 @@ def test_retention_deletes_completed_deliveries_and_preserves_all_logs(db_sessio
     )
     ext_log = ExtractionAttemptLog(
         collection_log_id=col_log.id,
-        article_id=art_4d_done.id,
-        article_url=art_4d_done.url,
+        article_id=art_9d_done.id,
+        article_url=art_9d_done.url,
         strategy="trafilatura",
         status="success",
         content_length=1200,
@@ -244,7 +251,7 @@ def test_retention_deletes_completed_deliveries_and_preserves_all_logs(db_sessio
     sel_log = NewsletterSelectionLog(
         newsletter_log_id=nl_log.id,
         subscriber_id=weekly_sub.id,
-        article_id=art_4d_done.id,
+        article_id=art_9d_done.id,
         decision="selected",
         reason="Selected: HIGH importance",
         importance_score=80.0,
@@ -253,25 +260,25 @@ def test_retention_deletes_completed_deliveries_and_preserves_all_logs(db_sessio
     )
     email_log = EmailDeliveryLog(
         subscriber_id=daily_sub.id,
-        article_id=art_4d_done.id,
+        article_id=art_9d_done.id,
         newsletter_log_id=None,
         frequency="daily",
-        sent_at=now_utc - timedelta(days=3),
-        delivered_at=now_utc - timedelta(days=3),
+        sent_at=now_utc - timedelta(days=8),
+        delivered_at=now_utc - timedelta(days=8),
         delivery_status="smtp_accepted",
     )
     db_session.add_all([feed_log, ext_log, sel_log, email_log])
     db_session.commit()
 
-    id_4d_done = art_4d_done.id
+    id_9d_done = art_9d_done.id
     email_log_id = email_log.id
 
-    # 7. Article published 4 days ago with all required deliveries completed -> deleted
+    # 7. Article published 9 days ago (> 168h) with all required deliveries completed -> deleted
     report = ArticleRetentionService().run_cleanup(db_session, now_utc=now_utc, dry_run=False)
     assert report.eligible_for_deletion == 1
     assert report.articles_deleted == 1
     assert report.errors == []
-    assert db_session.get(Article, id_4d_done) is None
+    assert db_session.get(Article, id_9d_done) is None
 
     # 8, 9, 10. All collection, feed, extraction, selection, newsletter, and email logs remain untouched!
     assert db_session.query(CollectionLog).count() == 1
@@ -290,7 +297,7 @@ def test_retention_defers_during_active_newsletter_generation(db_session):
     cats = ensure_default_categories(db_session)
     tech_id = cats["Technology"].id
     now_utc = datetime(2026, 12, 24, 2, 0, tzinfo=timezone.utc)
-    art = _create_article(db_session, slug="active-gen", published_at=now_utc - timedelta(hours=70), category_id=tech_id)
+    art = _create_article(db_session, slug="active-gen", published_at=now_utc - timedelta(days=9), category_id=tech_id)
 
     with _track_active_generation():
         report = ArticleRetentionService().run_cleanup(db_session, now_utc=now_utc, dry_run=False)

@@ -1,4 +1,4 @@
-"""Standalone CLI entrypoint to run two-day article retention cleanup."""
+"""Standalone CLI entrypoint to run seven-day article retention cleanup."""
 
 import argparse
 import logging
@@ -13,7 +13,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 def main() -> int:
     settings = get_settings()
     parser = argparse.ArgumentParser(
-        description="Run Auvyrix two-day article retention cleanup."
+        description="Run Auvyrix article retention cleanup."
     )
     mode_group = parser.add_mutually_exclusive_group()
     mode_group.add_argument(
@@ -30,7 +30,7 @@ def main() -> int:
         "--retention-hours",
         type=int,
         default=settings.article_retention_hours,
-        help="Retention age window in hours (default: 48).",
+        help="Retention age window in hours (default: 168).",
     )
     args = parser.parse_args()
 
@@ -46,7 +46,7 @@ def main() -> int:
         print(
             f"Cleanup finished (dry_run={report.dry_run}): "
             f"inspected={report.total_articles_inspected}, "
-            f"retained_<48h={report.retained_younger_than_retention}, "
+            f"retained_<{report.retention_hours}h={report.retained_younger_than_retention}, "
             f"protected(daily={report.protected_by_daily_newsletter}, "
             f"weekly={report.protected_by_weekly_newsletter}, "
             f"monthly={report.protected_by_monthly_newsletter}, "

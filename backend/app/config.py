@@ -77,8 +77,8 @@ class Settings(BaseSettings):
     allow_undated_articles_in_newsletter: bool = False
     cross_frequency_repeat_policy: str = "no_repeat"
 
-    # Two-day article retention and safe cleanup
-    article_retention_hours: int = 48
+    # One-week (168h) article retention and safe cleanup
+    article_retention_hours: int = 168
     article_cleanup_enabled: bool = True
     article_cleanup_dry_run: bool = True
     article_cleanup_hour: int = 7
