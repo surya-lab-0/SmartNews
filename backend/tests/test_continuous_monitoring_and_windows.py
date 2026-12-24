@@ -563,12 +563,19 @@ def test_background_scheduler_and_cron_endpoint_security(client):
         assert ok.status_code == 200
         assert ok.json()["action"] == "recover"
 
-        # Vercel Cron GET request with Authorization: Bearer <CRON_SECRET>
+        # Vercel Cron / Schedules GET request with Authorization: Bearer <CRON_SECRET>
         ok_vercel = client.get(
             "/api/v1/cron/run?action=recover",
             headers={"Authorization": "Bearer super-secure-render-cron-secret-key"},
         )
         assert ok_vercel.status_code == 200
         assert ok_vercel.json()["action"] == "recover"
+
+        ok_path_schedule = client.get(
+            "/api/v1/cron/run/recover",
+            headers={"Authorization": "Bearer super-secure-render-cron-secret-key"},
+        )
+        assert ok_path_schedule.status_code == 200
+        assert ok_path_schedule.json()["action"] == "recover"
     finally:
         settings.cron_secret = orig_secret

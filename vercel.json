@@ -38,10 +38,30 @@
       }
     }
   ],
-  "crons": [
-    {
-      "path": "/api/v1/cron/run?action=daily_all",
-      "schedule": "0 1 * * *"
+  "schedules": {
+    "news-collection": {
+      "schedule": "*/15 * * * *",
+      "timezone": "Asia/Kolkata",
+      "path": "/api/v1/cron/run/collect",
+      "requestMethod": "GET"
+    },
+    "daily-newsletter": {
+      "schedule": "30 6 * * *",
+      "timezone": "Asia/Kolkata",
+      "path": "/api/v1/cron/run/daily",
+      "requestMethod": "GET"
+    },
+    "weekly-newsletter": {
+      "schedule": "0 7 * * 1",
+      "timezone": "Asia/Kolkata",
+      "path": "/api/v1/cron/run/weekly",
+      "requestMethod": "GET"
+    },
+    "monthly-newsletter": {
+      "schedule": "0 7 1 * *",
+      "timezone": "Asia/Kolkata",
+      "path": "/api/v1/cron/run/monthly",
+      "requestMethod": "GET"
     }
-  ]
+  }
 }

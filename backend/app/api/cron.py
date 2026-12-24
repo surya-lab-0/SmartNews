@@ -24,14 +24,14 @@ def _verify_cron_secret(
     x_cron_secret: str | None = Header(default=None),
     authorization: str | None = Header(default=None),
 ) -> None:
-    configured = get_settings().cron_secret
+    configured = (get_settings().cron_secret or "").strip()
     if not configured or len(configured) < 24:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="External cron trigger is disabled (CRON_SECRET not configured).",
         )
 
-    presented = x_cron_secret
+    presented = (x_cron_secret or "").strip()
     if not presented and authorization and authorization.lower().startswith("bearer "):
         presented = authorization[7:].strip()
 
@@ -44,7 +44,9 @@ def _verify_cron_secret(
 
 def _execute_cron_action(action: CronAction, db: Session) -> dict:
     if action == "collect":
-        res = NewsCollectionPipeline().run(db, enrich_via_scraper=True)
+        res = NewsCollectionPipeline(max_scrapes_per_run=10).run(
+            db, enrich_via_scraper=True
+        )
         return {
             "action": "collect",
             "status": res.status,
@@ -88,13 +90,33 @@ def _execute_cron_action(action: CronAction, db: Session) -> dict:
     }
 
 
+@router.get("/run/{action}")
+def execute_scheduled_cron_get_path(
+    action: CronAction,
+    _auth: None = Depends(_verify_cron_secret),
+    db: Session = Depends(get_db),
+):
+    """Path-based GET endpoint for Vercel Schedules (Authorization: Bearer CRON_SECRET)."""
+    return _execute_cron_action(action, db)
+
+
+@router.post("/run/{action}")
+def execute_scheduled_cron_post_path(
+    action: CronAction,
+    _auth: None = Depends(_verify_cron_secret),
+    db: Session = Depends(get_db),
+):
+    """Path-based POST endpoint for Vercel Schedules / external cron services."""
+    return _execute_cron_action(action, db)
+
+
 @router.get("/run")
 def execute_scheduled_cron_get(
     action: CronAction = Query(default="daily_all"),
     _auth: None = Depends(_verify_cron_secret),
     db: Session = Depends(get_db),
 ):
-    """Protected GET endpoint for Vercel Cron Jobs (sends Authorization: Bearer CRON_SECRET)."""
+    """Protected GET endpoint for external cron / Vercel Schedules."""
     return _execute_cron_action(action, db)
 
 
