@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     collection_hour: int = 6
     collection_minute: int = 0
     collection_interval_hours: int = 2
-    news_collection_interval_minutes: int = 45
+    news_collection_interval_minutes: int = 60
     daily_newsletter_hour: int = 6
     daily_newsletter_minute: int = 30
     weekly_newsletter_day: str = "mon"

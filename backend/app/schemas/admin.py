@@ -53,7 +53,7 @@ class AdminStatsResponse(BaseModel):
     last_collection_time: datetime | None = None
     last_successful_collection_time: datetime | None = None
     next_scheduled_collection_time: datetime | None = None
-    news_collection_interval_minutes: int = 45
+    news_collection_interval_minutes: int = 60
     last_collection_status: str | None = None
     failed_collections: int
     total_newsletters_sent: int
