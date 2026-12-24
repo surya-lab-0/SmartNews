@@ -44,7 +44,7 @@ def _verify_cron_secret(
 
 def _execute_cron_action(action: CronAction, db: Session) -> dict:
     if action == "collect":
-        res = NewsCollectionPipeline(max_scrapes_per_run=10).run(
+        res = NewsCollectionPipeline(max_scrapes_per_run=3).run(
             db, enrich_via_scraper=True
         )
         return {
@@ -56,7 +56,7 @@ def _execute_cron_action(action: CronAction, db: Session) -> dict:
         }
 
     if action == "daily_all":
-        col = NewsCollectionPipeline(max_scrapes_per_run=10).run(
+        col = NewsCollectionPipeline(max_scrapes_per_run=3).run(
             db, enrich_via_scraper=True
         )
         rep = NewsletterService().run_for_frequency(db, frequency="daily")

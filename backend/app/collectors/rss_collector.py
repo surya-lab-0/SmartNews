@@ -284,16 +284,22 @@ class RSSCollector:
             else settings.max_articles_per_feed
         )
         self.session = session or requests.Session()
+        self._custom_session = session is not None
         self.max_retries = max_retries if max_retries is not None else settings.rss_max_retries
         self.retry_delay_seconds = retry_delay_seconds
 
-    def _fetch_feed_with_retry(self, source: RSSFeedSource) -> tuple[list[RawRSSArticle], int, int | None]:
+    def _fetch_feed_with_retry(
+        self,
+        source: RSSFeedSource,
+        session_override: requests.Session | None = None,
+    ) -> tuple[list[RawRSSArticle], int, int | None]:
         last_exc: Exception | None = None
         last_status: int | None = None
+        active_session = session_override or self.session
 
         for attempt in range(self.max_retries + 1):
             try:
-                response = self.session.get(
+                response = active_session.get(
                     source.url,
                     timeout=self.timeout,
                     headers={
@@ -401,7 +407,13 @@ class RSSCollector:
     ) -> tuple[bool, list[RawRSSArticle], RSSFeedLogItem, dict[str, str] | None]:
         started = time.monotonic()
         try:
-            articles, retry_count, http_status = self._fetch_feed_with_retry(source)
+            if self._custom_session:
+                articles, retry_count, http_status = self._fetch_feed_with_retry(source)
+            else:
+                with requests.Session() as thread_session:
+                    articles, retry_count, http_status = self._fetch_feed_with_retry(
+                        source, session_override=thread_session
+                    )
             duration_ms = int((time.monotonic() - started) * 1000)
             status = "success" if articles else "empty"
             logger.info(
@@ -460,8 +472,8 @@ class RSSCollector:
 
     def collect_all(self) -> RSSCollectionReport:
         report = RSSCollectionReport()
-        # Use concurrent fetches in production (new requests.Session per source) while keeping mocked sessions sequential.
-        if self.session is None and len(self.sources) > 1:
+        # Use concurrent fetches in production (isolated Session per thread) while keeping mocked sessions sequential.
+        if not self._custom_session and len(self.sources) > 1:
             workers = min(8, len(self.sources))
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 outcomes = list(pool.map(self._collect_source, self.sources))

@@ -19,7 +19,7 @@
       "entrypoint": "main:app",
       "functions": {
         "**/*.py": {
-          "maxDuration": 60
+          "maxDuration": 180
         }
       }
     }

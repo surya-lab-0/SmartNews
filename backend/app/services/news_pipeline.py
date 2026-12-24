@@ -263,6 +263,23 @@ class NewsCollectionPipeline:
         settings = get_settings()
         category_map = ensure_default_categories(db)
         started_at = datetime.now(timezone.utc)
+
+        # Clean up any orphaned 'running' collection logs left by an abrupt serverless timeout.
+        stale_cutoff = started_at - timedelta(minutes=5)
+        stale_runs = (
+            db.query(CollectionLog)
+            .filter(
+                CollectionLog.collection_status == "running",
+                CollectionLog.started_at < stale_cutoff,
+            )
+            .all()
+        )
+        for stale in stale_runs:
+            stale.collection_status = "failed"
+            stale.completed_at = started_at
+            if not stale.error_message:
+                stale.error_message = "Timed out or interrupted before completion."
+
         log = CollectionLog(
             started_at=started_at,
             collection_status="running",
