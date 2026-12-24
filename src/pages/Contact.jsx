@@ -1,4 +1,4 @@
-import { Mail, MapPin, ShieldCheck, UserCheck } from 'lucide-react';
+import { Mail, ShieldCheck, UserCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
 import { formatOperatorLine, SITE_META } from '../config/siteMeta';
@@ -44,12 +44,6 @@ export default function Contact() {
                 <span>Service Operator</span>
               </div>
               <p className="mt-2 text-sm text-slate-700">{formatOperatorLine()}</p>
-              {SITE_META.country && (
-                <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-slate-500">
-                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{SITE_META.country}</span>
-                </p>
-              )}
             </div>
           </div>
 

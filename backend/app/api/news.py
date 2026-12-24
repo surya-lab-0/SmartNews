@@ -1,16 +1,40 @@
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, load_only
 
-from app.database.seed import ensure_default_categories
+from app.database.seed import DEFAULT_CATEGORIES, ensure_default_categories
 from app.database.session import get_db
 from app.models.article import Article, ArticleCategory, Category
 from app.schemas.news import ArticleResponse, CategoryCountResponse, NewsListResponse
 
 router = APIRouter(prefix="/news", tags=["News"])
+
+PUBLIC_NEWS_CACHE_CONTROL = "public, s-maxage=60, stale-while-revalidate=300"
+
+
+def _article_summary_options():
+    return (
+        load_only(
+            Article.id,
+            Article.title,
+            Article.url,
+            Article.canonical_url,
+            Article.source,
+            Article.author,
+            Article.summary,
+            Article.published_at,
+            Article.fetched_at,
+            Article.extraction_status,
+            Article.extraction_method,
+            Article.quality_score,
+            Article.importance_score,
+            Article.importance_level,
+        ),
+        joinedload(Article.categories).joinedload(ArticleCategory.category),
+    )
 
 
 def _serialize_article(article: Article) -> ArticleResponse:
@@ -51,6 +75,7 @@ def _apply_period_filter(query, period: Literal["day", "week", "month"] | None):
 
 @router.get("", response_model=NewsListResponse)
 def list_news(
+    response: Response,
     category: str | None = Query(default=None, max_length=80),
     search: str | None = Query(default=None, max_length=160),
     period: Literal["day", "week", "month"] | None = Query(default=None),
@@ -60,9 +85,7 @@ def list_news(
     page_size: int = Query(default=12, ge=1, le=50),
     db: Session = Depends(get_db),
 ):
-    query = db.query(Article).options(
-        joinedload(Article.categories).joinedload(ArticleCategory.category)
-    )
+    query = db.query(Article).options(*_article_summary_options())
 
     query = _apply_period_filter(query, period)
 
@@ -88,7 +111,6 @@ def list_news(
             func.coalesce(Article.published_at, Article.fetched_at) <= end_dt
         )
 
-    total = query.distinct().count() if category else query.count()
     items = (
         query.order_by(
             Article.published_at.desc().nullslast(),
@@ -98,7 +120,12 @@ def list_news(
         .limit(page_size)
         .all()
     )
+    if page == 1 and len(items) < page_size:
+        total = len(items)
+    else:
+        total = query.distinct().count() if category else query.count()
 
+    response.headers["Cache-Control"] = PUBLIC_NEWS_CACHE_CONTROL
     return NewsListResponse(
         items=[_serialize_article(item) for item in items],
         total=total,
@@ -109,6 +136,7 @@ def list_news(
 
 @router.get("/latest", response_model=list[ArticleResponse])
 def get_latest_news(
+    response: Response,
     category: str | None = Query(default=None, max_length=80),
     period: Literal["day", "week", "month"] | None = Query(default=None),
     limit: int = Query(default=9, ge=1, le=30),
@@ -116,7 +144,7 @@ def get_latest_news(
 ):
     query = (
         db.query(Article)
-        .options(joinedload(Article.categories).joinedload(ArticleCategory.category))
+        .options(*_article_summary_options())
         .filter(Article.is_duplicate.is_(False))
     )
     query = _apply_period_filter(query, period)
@@ -135,13 +163,12 @@ def get_latest_news(
         .limit(limit)
         .all()
     )
+    response.headers["Cache-Control"] = PUBLIC_NEWS_CACHE_CONTROL
     return [_serialize_article(item) for item in articles]
 
 
-@router.get("/categories", response_model=list[CategoryCountResponse])
-def get_news_categories(db: Session = Depends(get_db)):
-    ensure_default_categories(db)
-    rows = (
+def _fetch_category_counts(db: Session):
+    return (
         db.query(
             Category.id,
             Category.category_name,
@@ -152,6 +179,16 @@ def get_news_categories(db: Session = Depends(get_db)):
         .order_by(Category.id.asc())
         .all()
     )
+
+
+@router.get("/categories", response_model=list[CategoryCountResponse])
+def get_news_categories(response: Response, db: Session = Depends(get_db)):
+    rows = _fetch_category_counts(db)
+    if len(rows) < len(DEFAULT_CATEGORIES):
+        ensure_default_categories(db)
+        rows = _fetch_category_counts(db)
+
+    response.headers["Cache-Control"] = PUBLIC_NEWS_CACHE_CONTROL
     return [
         CategoryCountResponse(
             id=row.id,
@@ -163,10 +200,10 @@ def get_news_categories(db: Session = Depends(get_db)):
 
 
 @router.get("/{article_id}", response_model=ArticleResponse)
-def get_article_detail(article_id: int, db: Session = Depends(get_db)):
+def get_article_detail(article_id: int, response: Response, db: Session = Depends(get_db)):
     article = (
         db.query(Article)
-        .options(joinedload(Article.categories).joinedload(ArticleCategory.category))
+        .options(*_article_summary_options())
         .filter(Article.id == article_id)
         .first()
     )
@@ -175,4 +212,5 @@ def get_article_detail(article_id: int, db: Session = Depends(get_db)):
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Article not found.",
         )
+    response.headers["Cache-Control"] = PUBLIC_NEWS_CACHE_CONTROL
     return _serialize_article(article)

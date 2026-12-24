@@ -16,6 +16,7 @@ export const SITE_META = {
     'Vercel (application and serverless API hosting)',
     'Neon PostgreSQL (managed database storage)',
     'Gmail SMTP (verification, password reset, and newsletter email delivery)',
+    'Google Fonts (editorial and UI font delivery via fonts.googleapis.com and fonts.gstatic.com)',
   ],
 };
 

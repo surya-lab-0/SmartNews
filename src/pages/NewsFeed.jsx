@@ -177,15 +177,16 @@ export default function NewsFeed() {
                           {article.title}
                         </a>
                       </h2>
-                      {article.summary && (
-                        <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-600">
-                          {article.summary}
-                        </p>
-                      )}
+                      <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-600">
+                        {article.summary || 'Open the original publisher link for full coverage.'}
+                      </p>
                     </div>
 
-                    <div className="mt-5 flex items-center justify-between border-t border-stone-100 pt-3 text-xs text-slate-500">
-                      <span className="truncate font-medium text-slate-700">
+                    <div className="mt-5 flex items-center justify-between gap-3 border-t border-stone-100 pt-3 text-xs text-slate-500">
+                      <span
+                        title={article.source}
+                        className="min-w-0 truncate font-medium text-slate-700"
+                      >
                         {article.source}
                       </span>
                       <a

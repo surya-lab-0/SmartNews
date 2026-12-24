@@ -15,6 +15,7 @@ import requests
 import trafilatura
 
 from app.config import get_settings
+from app.utils.encoding import decode_http_body, repair_mojibake_text
 
 logger = logging.getLogger(__name__)
 
@@ -179,7 +180,8 @@ def _parse_iso_datetime(value: str | None) -> datetime | None:
 def _clean_text(text: str | None) -> str | None:
     if not text:
         return None
-    normalized = re.sub(r"\s+", " ", text).strip()
+    repaired = repair_mojibake_text(text) or text
+    normalized = re.sub(r"\s+", " ", repaired).strip()
     return normalized or None
 
 
@@ -336,8 +338,11 @@ class WebScraper:
                 chunks.append(chunk)
             resp.close()
 
-            encoding = resp.encoding or "utf-8"
-            html_body = b"".join(chunks).decode(encoding, errors="replace")
+            raw_bytes = b"".join(chunks)
+            html_body = decode_http_body(
+                raw_bytes,
+                content_type=resp.headers.get("Content-Type"),
+            )
             return html_body, current_url, None
 
         return None, None, "Exceeded maximum redirect hops"

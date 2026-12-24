@@ -45,6 +45,7 @@ def register_subscriber(
     payload: RegisterRequest,
     db: Session = Depends(get_db),
 ):
+    enforce_rate_limit("register_email", payload.email.strip().lower(), max_requests=5, window_seconds=300, db=db)
     service = SubscriberService()
     subscriber, selected_categories, email_sent = service.register_subscriber(db, payload)
     note = (
@@ -62,13 +63,6 @@ def register_subscriber(
         verification_email_sent=email_sent,
         verification_note=note,
     )
-
-
-@router.get("/verify")
-def redirect_verify_to_frontend(token: str = Query(..., min_length=1, max_length=512)):
-    settings = get_settings()
-    target = f"{settings.frontend_url.rstrip('/')}/verify-email?token={quote(token)}"
-    return RedirectResponse(url=target, status_code=status.HTTP_302_FOUND)
 
 
 @router.post(
@@ -96,6 +90,7 @@ def resend_verification(
     payload: ResendVerificationRequest,
     db: Session = Depends(get_db),
 ):
+    enforce_rate_limit("resend_verify_email", payload.email.strip().lower(), max_requests=3, window_seconds=300, db=db)
     SubscriberService().resend_verification_email(db, payload.email)
     return MessageResponse(
         message="If an unverified account exists for this email and SMTP is configured, a fresh verification email has been sent."

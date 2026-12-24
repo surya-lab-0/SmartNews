@@ -13,6 +13,7 @@ import feedparser
 import requests
 
 from app.config import get_settings
+from app.utils.encoding import repair_mojibake_text
 
 logger = logging.getLogger(__name__)
 
@@ -218,7 +219,8 @@ def clean_html_text(raw_text: str | None) -> str | None:
         return None
     soup = BeautifulSoup(raw_text, "html.parser")
     text = html.unescape(soup.get_text(separator=" "))
-    cleaned = re.sub(r"\s+", " ", text).strip()
+    repaired = repair_mojibake_text(text) or text
+    cleaned = re.sub(r"\s+", " ", repaired).strip()
     return cleaned or None
 
 

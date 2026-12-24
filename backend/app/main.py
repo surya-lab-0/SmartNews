@@ -91,6 +91,53 @@ def create_app() -> FastAPI:
         )
 
     prefix = settings.api_v1_prefix
+    private_prefixes = (
+        f"{prefix}/auth",
+        f"{prefix}/admin",
+        f"{prefix}/subscribers",
+        f"{prefix}/cron",
+        f"{prefix}/health",
+        "/health",
+    )
+    security_headers = {
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+        "Content-Security-Policy-Report-Only": (
+            "default-src 'self'; "
+            "script-src 'self'; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src 'self' https://fonts.gstatic.com data:; "
+            "img-src 'self' https: data:; "
+            "connect-src 'self'; "
+            "object-src 'none'; "
+            "base-uri 'self'; "
+            "form-action 'self'; "
+            "frame-ancestors 'none'"
+        ),
+    }
+
+    @application.middleware("http")
+    async def apply_security_and_cache_headers(request: Request, call_next):
+        response = await call_next(request)
+        for header_key, header_val in security_headers.items():
+            response.headers.setdefault(header_key, header_val)
+
+        path = request.url.path
+        if any(path.startswith(priv) for priv in private_prefixes):
+            response.headers["Cache-Control"] = "private, no-store"
+            response.headers["Pragma"] = "no-cache"
+        elif (
+            path.startswith(f"{prefix}/news")
+            and request.method == "GET"
+            and response.status_code < 400
+        ):
+            response.headers.setdefault(
+                "Cache-Control",
+                "public, s-maxage=60, stale-while-revalidate=300",
+            )
+        return response
+
     application.include_router(health_router)
     application.include_router(health_router, prefix=prefix)
     application.include_router(auth_router, prefix=prefix)

@@ -243,15 +243,16 @@ export default function Home() {
                           {article.title}
                         </a>
                       </h3>
-                      {article.summary && (
-                        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-600">
-                          {article.summary}
-                        </p>
-                      )}
+                      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-600">
+                        {article.summary || 'Open the original publisher link for full coverage.'}
+                      </p>
                     </div>
 
-                    <div className="mt-4 flex items-center justify-between border-t border-stone-200/80 pt-3 text-xs text-slate-500">
-                      <span className="truncate font-medium text-slate-700">
+                    <div className="mt-4 flex items-center justify-between gap-3 border-t border-stone-200/80 pt-3 text-xs text-slate-500">
+                      <span
+                        title={article.source}
+                        className="min-w-0 truncate font-medium text-slate-700"
+                      >
                         {article.source}
                       </span>
                       <a

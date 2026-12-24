@@ -43,6 +43,7 @@ def login(
     response: Response,
     db: Session = Depends(get_db),
 ):
+    enforce_rate_limit("auth_login_email", payload.email.strip().lower(), max_requests=8, window_seconds=300, db=db)
     settings = get_settings()
     service = SubscriberService()
     subscriber, raw_session_token, raw_csrf_token, expires_at = (

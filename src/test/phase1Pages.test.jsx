@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../App';
 import { AuthProvider } from '../context/AuthContext';
 import { UnsavedChangesProvider } from '../context/UnsavedChangesContext';
+import * as newsService from '../services/newsService';
 import * as subscriptionService from '../services/subscriptionService';
 
 function renderRoute(route, initialUser = null) {
@@ -24,6 +25,7 @@ describe('Phase 1 Legal, Contact, Password Reset, and Account Deletion Pages', (
     expect(screen.getByRole('heading', { name: /How Auvyrix Handles Your Data/i })).toBeInTheDocument();
     expect(screen.getAllByText(/Neon PostgreSQL/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Gmail SMTP/i)).toBeInTheDocument();
+    expect(screen.getByText(/Google Fonts/i)).toBeInTheDocument();
     expect(screen.queryByText(/no personal information is transmitted/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Placeholder/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/frontend phase/i)).not.toBeInTheDocument();
@@ -39,6 +41,7 @@ describe('Phase 1 Legal, Contact, Password Reset, and Account Deletion Pages', (
     expect(screen.getByRole('heading', { name: /Contact Auvyrix/i })).toBeInTheDocument();
     expect(screen.getByText('selibomlayor@gmail.com')).toBeInTheDocument();
     expect(screen.getByText(/operated by Surya Boganadhula in India/i)).toBeInTheDocument();
+    expect(screen.queryByText(/^India$/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Placeholder/i)).not.toBeInTheDocument();
   });
 
@@ -79,5 +82,37 @@ describe('Phase 1 Legal, Contact, Password Reset, and Account Deletion Pages', (
     expect(
       await screen.findByRole('button', { name: /Delete my account/i })
     ).toBeInTheDocument();
+  });
+
+  it('shows summary fallback and truncates long source names with gap on NewsFeed cards', async () => {
+    vi.spyOn(newsService, 'getNewsCategories').mockResolvedValueOnce([]);
+    vi.spyOn(newsService, 'listNews').mockResolvedValueOnce({
+      items: [
+        {
+          id: 999,
+          title: 'Missing Summary Story',
+          url: 'https://www.bbc.co.uk/news/science-1',
+          canonical_url: 'https://www.bbc.co.uk/news/science-1',
+          source: 'BBC Science & Environment',
+          summary: null,
+          published_at: '2026-12-24T12:00:00Z',
+          fetched_at: '2026-12-24T12:00:00Z',
+          extraction_status: 'rss_only',
+          categories: ['Science'],
+        },
+      ],
+      total: 1,
+      page: 1,
+      page_size: 9,
+    });
+
+    renderRoute('/news');
+    expect(await screen.findByText('Missing Summary Story')).toBeInTheDocument();
+    expect(
+      screen.getByText('Open the original publisher link for full coverage.')
+    ).toBeInTheDocument();
+    const sourceBadge = screen.getByText('BBC Science & Environment');
+    expect(sourceBadge).toHaveClass('truncate');
+    expect(sourceBadge.parentElement).toHaveClass('gap-3');
   });
 });
